@@ -3,7 +3,7 @@ import BaseHead from '../../components/BaseHead.astro';
 import Footer from '../../components/Footer.astro';
 import Header from '../../components/Header.astro';
 import { getCollection } from 'astro:content';
-import { GOATCOUNTER_CODE, SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
+import { GOATCOUNTER_CODE, GOATCOUNTER_START, SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
 import { countWords } from '../../utils/wordCount';
 
 const posts = (await getCollection('blog')).sort(
@@ -67,13 +67,13 @@ const posts = (await getCollection('blog')).sort(
     </main>
     <Footer />
 
-    <script is:inline define:vars={{ goatcounter: GOATCOUNTER_CODE }}>
+    <script is:inline define:vars={{ goatcounter: GOATCOUNTER_CODE, goatcounterStart: GOATCOUNTER_START }}>
       // 從 GoatCounter 公開計數 API 取得每篇文章的瀏覽次數
       if (goatcounter) {
         document.querySelectorAll('[data-views-path]').forEach(async (el) => {
           const path = el.getAttribute('data-views-path');
           try {
-            const res = await fetch(`https://${goatcounter}.goatcounter.com/counter/${encodeURIComponent(path)}.json`);
+            const res = await fetch(`https://${goatcounter}.goatcounter.com/counter/${encodeURIComponent(path)}.json?start=${goatcounterStart}`);
             // 還沒有人看過的頁面會回 404，視為 0 次
             const count = res.ok ? (await res.json()).count : '0';
             el.textContent = `觀看人數：${count}`;

@@ -1,11 +1,11 @@
 ---
-import { GOATCOUNTER_CODE } from '../consts';
+import { GOATCOUNTER_CODE, GOATCOUNTER_START } from '../consts';
 
 const today = new Date();
 const startDate = '2026-07-22T00:00:00+08:00';
 ---
 
-<footer data-start-date={startDate} data-goatcounter={GOATCOUNTER_CODE}>
+<footer data-start-date={startDate} data-goatcounter={GOATCOUNTER_CODE} data-goatcounter-start={GOATCOUNTER_START}>
   <p>&copy; {today.getFullYear()} 糖漿の小窩</p>
 
   <p class="uptime">
@@ -70,11 +70,12 @@ const startDate = '2026-07-22T00:00:00+08:00';
 
   // 全站訪客數：GoatCounter 的 TOTAL 計數，載入成功才顯示
   const goatcounter = footer?.dataset.goatcounter;
+  const goatcounterStart = footer?.dataset.goatcounterStart;
   const visitors = footer?.querySelector<HTMLElement>('[data-visitors]');
   const visitorsCount = footer?.querySelector<HTMLElement>('[data-visitors-count]');
 
   if (goatcounter && visitors && visitorsCount) {
-    fetch(`https://${goatcounter}.goatcounter.com/counter/TOTAL.json`)
+    fetch(`https://${goatcounter}.goatcounter.com/counter/TOTAL.json?start=${goatcounterStart}`)
       .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
       .then((data: { count?: string }) => {
         if (!data.count) return;

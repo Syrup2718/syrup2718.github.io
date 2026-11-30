@@ -7,3 +7,5 @@ export const SITE_DESCRIPTION = '我的小小祕密基地';
 // GoatCounter 站點代碼（https://syrup2718.goatcounter.com）
 // 用於統計瀏覽次數；設為空字串即停用。
 export const GOATCOUNTER_CODE = 'syrup2718';
+// 計數 API 不帶起始日期時結果不可靠（文章會回 404、TOTAL 回 0），查詢時一律從這天開始算
+export const GOATCOUNTER_START = '2026-07-22';
