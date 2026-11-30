@@ -13,15 +13,24 @@
 ## 📁 專案結構
 
 ```text
+├── .github/workflows/
+│   └── deploy.yml               # 推送 main 後自動部署到 GitHub Pages
 ├── public/
-│   └── fonts/setofont/          # Setofont Variable (woff2/woff)
+│   ├── fonts/setofont/          # 自動產生的字型子集 (setofont-subset.woff2)
+│   ├── favicon.*、apple-touch-icon.png
+│   └── robots.txt
+├── scripts/
+│   └── subset-font.mjs          # 掃描網站文字並產生字型子集
 ├── src/
 │   ├── assets/                  # 圖片素材
+│   │   └── fonts/               # Setofont 完整原始檔 (不直接提供給瀏覽器)
 │   ├── components/              # Astro 元件
 │   │   ├── Header.astro         # 導覽列 + Logo
 │   │   ├── Footer.astro         # 版權 + 陪伴天數計時器
 │   │   ├── BaseHead.astro       # HTML head + 字體預載
 │   │   ├── BookSpine.astro      # 書架上的書背
+│   │   ├── TagGraph.astro       # 首頁的標籤關聯圖 (筆記 + 專案)
+│   │   ├── Timeline.astro       # 關於頁的經歷時間軸
 │   │   ├── FormattedDate.astro  # 繁中日期格式化
 │   │   └── HeaderLink.astro     # 導覽連結 (含 active 狀態)
 │   ├── content/
@@ -35,6 +44,8 @@
 │   ├── pages/
 │   │   ├── index.astro          # 首頁
 │   │   ├── about.astro          # 關於頁
+│   │   ├── 404.astro            # 找不到頁面
+│   │   ├── rss.xml.js           # RSS Feed
 │   │   ├── blog/
 │   │   │   ├── index.astro      # 筆記列表
 │   │   │   └── [...slug].astro  # 筆記詳細頁
@@ -66,6 +77,8 @@
 
 ## 📝 內容管理
 
+日期欄位 (`pubDate`、`updatedDate`、`finishedDate`) 建議統一使用 `YYYY-MM-DD` 格式。
+
 ### 新增筆記
 在 `src/content/blog/` 建立 `.md` 或 `.mdx`：
 ```yaml
@@ -73,6 +86,7 @@
 title: "文章標題"
 description: "摘要描述"
 pubDate: 2026-07-22
+tags: ["筆記", "ROS2"]  # 可選，會出現在首頁標籤圖
 heroImage: ./cover.jpg  # 可選
 updatedDate: 2026-07-23 # 可選
 ---
@@ -145,7 +159,7 @@ npx astro dev --background
 
 ## 🚀 部署
 
-靜態檔案輸出至 `dist/`，推送至 GitHub Pages 即可。
+推送到 `main` 分支後，GitHub Actions (`.github/workflows/deploy.yml`) 會自動建構並部署到 GitHub Pages；也可以在 Actions 頁面手動執行。本地建構結果輸出至 `dist/`。
 
 ## 📄 授權
 

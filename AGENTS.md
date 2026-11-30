@@ -18,10 +18,12 @@ npm run build
 
 - **Framework**: Astro v7 (static output)
 - **Styling**: Global CSS (`src/styles/global.css`) with CSS custom properties — no Tailwind
-- **Font**: Setofont Variable (self-hosted in `public/fonts/setofont/`)
+- **Font**: Setofont Variable。完整原始檔在 `src/assets/fonts/`；網站只提供 `scripts/subset-font.mjs` 產生的子集 `public/fonts/setofont/setofont-subset.woff2`（`prebuild` 自動執行）
+- **Deploy**: 推送 `main` 後由 `.github/workflows/deploy.yml` 部署到 GitHub Pages
 - **Content Collections**: `src/content.config.ts`
   - `blog` — 筆記文章 (`src/content/blog/`)
   - `projects` — 專案作品 (`src/content/projects/`)
+  - `library` — 秘密書房藏書與閱讀心得 (`src/content/library/`)，不在導覽列與 sitemap 中，關於頁連點頭像三次進入
 - **Pages**:
   - `/` — 首頁 (`src/pages/index.astro`)
   - `/blog/` — 筆記列表 (`src/pages/blog/index.astro`)
@@ -29,6 +31,10 @@ npm run build
   - `/projects/` — 專案列表 (`src/pages/projects/index.astro`)
   - `/projects/[slug]/` — 專案詳細頁 (`src/pages/projects/[...slug].astro` + `src/layouts/ProjectLayout.astro`)
   - `/about/` — 關於頁 (`src/pages/about.astro`)
+  - `/library/` — 秘密書架 + 搜尋 (`src/pages/library/index.astro`)
+  - `/library/[slug]/` — 閱讀心得頁 (`src/pages/library/[...slug].astro` + `src/layouts/BookLayout.astro`)
+  - `/rss.xml` — RSS Feed (`src/pages/rss.xml.js`)
+  - `404` — 找不到頁面 (`src/pages/404.astro`)
 
 ## Key Files
 
@@ -38,6 +44,10 @@ npm run build
 | Header (nav + logo) | `src/components/Header.astro` |
 | Footer (copyright + uptime counter) | `src/components/Footer.astro` |
 | Base HTML head + font preload | `src/components/BaseHead.astro` |
+| Tag graph on homepage (blog + projects tags) | `src/components/TagGraph.astro` |
+| Experience timeline on about page | `src/components/Timeline.astro` |
+| Book spine on library shelf | `src/components/BookSpine.astro` |
+| Font subsetting script | `scripts/subset-font.mjs` |
 | Site constants | `src/consts.ts` |
 | Content schemas | `src/content.config.ts` |
 
@@ -55,7 +65,7 @@ npm run build
 
 ## Conventions
 
-- **極簡風**：大量留白、無陰影、無動畫、單一強調色
+- **極簡風**：大量留白、無陰影、低動態、單一強調色（秘密書房可有少量互動回饋）
 - 字體大小：基礎 20px，行高 1.8
 - 內容最大寬度：800px
 - 連結 hover 才變色，無底線
@@ -64,9 +74,15 @@ npm run build
 
 ## Adding Content
 
-**新增筆記**：在 `src/content/blog/` 建立 `.md` 或 `.mdx`，frontmatter 需包含 `title`、`description`、`pubDate`、`heroImage` (可選)、`updatedDate` (可選)
+日期欄位建議統一使用 `YYYY-MM-DD` 格式。
+
+**新增筆記**：在 `src/content/blog/` 建立 `.md` 或 `.mdx`，frontmatter 需包含 `title`、`description`、`pubDate`、`tags` (可選)、`heroImage` (可選)、`updatedDate` (可選)
 
 **新增專案**：在 `src/content/projects/` 建立 `.md`，frontmatter 需包含 `title`、`description`、`pubDate`、`tags`、`status` (四選一)、`github`/`demo` (可選)、`heroImage` (可選)
+
+**新增藏書**：在 `src/content/library/` 建立 `.md` 或 `.mdx`，frontmatter 需包含 `title`、`author`、`description`、`finishedDate`、`rating` (0–5)、`tags` (可選)、`cover` (可選)、`spineColor` (六位數色碼，可選)、`favorite` (可選)、`sample` (正式藏書維持 false)
+
+新增內容後若要在 dev 模式看到新字元，先執行 `npm run font:subset`。
 
 ## Gotchas
 

@@ -2,7 +2,7 @@
 title: '人間囚籠'
 author: '言一知'
 description: '三十年前的事情... 不願再回想...'
-finishedDate: '2024-8-10'
+finishedDate: '2024-11-29'
 rating: 5
 tags: ['都市', '黑暗', '懸疑', '網路小說', '中文文學']
 spineColor: '#680404'
