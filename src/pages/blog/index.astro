@@ -3,7 +3,8 @@ import BaseHead from '../../components/BaseHead.astro';
 import Footer from '../../components/Footer.astro';
 import Header from '../../components/Header.astro';
 import { getCollection } from 'astro:content';
-import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
+import { GOATCOUNTER_CODE, SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
+import { countWords } from '../../utils/wordCount';
 
 const posts = (await getCollection('blog')).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
@@ -49,6 +50,10 @@ const posts = (await getCollection('blog')).sort(
               <p style="margin: 0; color: var(--muted); font-size: 1rem; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
                 {post.data.description}
               </p>
+              <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0.5rem 0 0; font-size: 0.8125rem; color: var(--muted);">
+                <span data-views-path={`/blog/${post.id}/`}></span>
+                <span>{countWords(post.body).toLocaleString('zh-TW')} 字</span>
+              </div>
             </a>
           </li>
         ))}
@@ -61,5 +66,22 @@ const posts = (await getCollection('blog')).sort(
       )}
     </main>
     <Footer />
+
+    <script is:inline define:vars={{ goatcounter: GOATCOUNTER_CODE }}>
+      // 從 GoatCounter 公開計數 API 取得每篇文章的瀏覽次數
+      if (goatcounter) {
+        document.querySelectorAll('[data-views-path]').forEach(async (el) => {
+          const path = el.getAttribute('data-views-path');
+          try {
+            const res = await fetch(`https://${goatcounter}.goatcounter.com/counter/${encodeURIComponent(path)}.json`);
+            // 還沒有人看過的頁面會回 404，視為 0 次
+            const count = res.ok ? (await res.json()).count : '0';
+            el.textContent = `閱覽數：${count}`;
+          } catch {
+            // 計數服務連不上時保持空白，不影響版面
+          }
+        });
+      }
+    </script>
   </body>
 </html>

@@ -2,7 +2,7 @@
 import '../styles/global.css';
 import type { ImageMetadata } from 'astro';
 import FallbackImage from '../assets/blog-placeholder-1.jpg';
-import { SITE_TITLE } from '../consts';
+import { GOATCOUNTER_CODE, SITE_TITLE } from '../consts';
 
 interface Props {
 	title: string;
@@ -55,3 +55,13 @@ const { title, description, image = FallbackImage } = Astro.props;
 
 <!-- Twitter -->
 <meta name="twitter:card" content="summary_large_image" />
+
+<!-- GoatCounter 瀏覽統計（本機 localhost 不會計數） -->
+{GOATCOUNTER_CODE && (
+	<script
+		is:inline
+		data-goatcounter={`https://${GOATCOUNTER_CODE}.goatcounter.com/count`}
+		async
+		src="https://gc.zgo.at/count.js"
+	></script>
+)}

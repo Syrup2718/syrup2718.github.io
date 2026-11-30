@@ -1,9 +1,11 @@
 ---
+import { GOATCOUNTER_CODE } from '../consts';
+
 const today = new Date();
 const startDate = '2026-07-22T00:00:00+08:00';
 ---
 
-<footer data-start-date={startDate}>  
+<footer data-start-date={startDate} data-goatcounter={GOATCOUNTER_CODE}>
   <p>&copy; {today.getFullYear()} 糖漿の小窩</p>
 
   <p class="uptime">
@@ -12,6 +14,10 @@ const startDate = '2026-07-22T00:00:00+08:00';
     <span id="hours">00</span>小時
     <span id="minutes">00</span>分
     <span id="seconds">00</span>秒啦！
+  </p>
+
+  <p class="visitors" data-visitors hidden>
+    有 <span data-visitors-count></span> 位星星偷偷看過你
   </p>
 </footer>
 
@@ -61,6 +67,24 @@ const startDate = '2026-07-22T00:00:00+08:00';
 
   updateUptime();
   window.setInterval(updateUptime, 1000);
+
+  // 全站訪客數：GoatCounter 的 TOTAL 計數，載入成功才顯示
+  const goatcounter = footer?.dataset.goatcounter;
+  const visitors = footer?.querySelector<HTMLElement>('[data-visitors]');
+  const visitorsCount = footer?.querySelector<HTMLElement>('[data-visitors-count]');
+
+  if (goatcounter && visitors && visitorsCount) {
+    fetch(`https://${goatcounter}.goatcounter.com/counter/TOTAL.json`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((data: { count?: string }) => {
+        if (!data.count) return;
+        visitorsCount.textContent = data.count;
+        visitors.hidden = false;
+      })
+      .catch(() => {
+        // 計數服務連不上時就不顯示，避免出現空白或錯誤數字
+      });
+  }
 </script>
 
 <style>
@@ -79,6 +103,17 @@ const startDate = '2026-07-22T00:00:00+08:00';
     color: var(--accent);
   }
 
+  .visitors {
+    margin-top: 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .visitors span {
+    font-weight: 500;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+
   .uptime span {
     font-weight: 500;
     font-variant-numeric: tabular-nums;
@@ -90,7 +125,8 @@ const startDate = '2026-07-22T00:00:00+08:00';
       font-size: 0.8125rem;
     }
 
-    .uptime {
+    .uptime,
+    .visitors {
       font-size: 0.75rem;
     }
   }
