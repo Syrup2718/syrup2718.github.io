@@ -2,7 +2,7 @@
 title: 'HVAC 01 | 生活中無所不在的空調系統'
 description: '你怕冷嗎？怕熱嗎？讓我來溫暖你的心吧！'
 pubDate: 'Nov 26 2026'
-heroImage: '../../assets/blog-placeholder-5.jpg'
+heroImage: '../../assets/blog-placeholder-6.jpg'
 tags: ['空調系統', 'HVAC', '筆記']
 ---
 
