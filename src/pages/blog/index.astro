@@ -76,7 +76,7 @@ const posts = (await getCollection('blog')).sort(
             const res = await fetch(`https://${goatcounter}.goatcounter.com/counter/${encodeURIComponent(path)}.json`);
             // 還沒有人看過的頁面會回 404，視為 0 次
             const count = res.ok ? (await res.json()).count : '0';
-            el.textContent = `閱覽數：${count}`;
+            el.textContent = `觀看人數：${count}`;
           } catch {
             // 計數服務連不上時保持空白，不影響版面
           }

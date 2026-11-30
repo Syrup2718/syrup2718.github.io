@@ -1,0 +1,144 @@
+---
+import type { MarkdownHeading } from 'astro';
+
+interface Props {
+  headings: MarkdownHeading[];
+}
+
+// 只收 h2、h3，避免目錄過長
+const items = Astro.props.headings.filter((h) => h.depth === 2 || h.depth === 3);
+---
+
+{items.length > 0 && (
+  <aside class="toc" aria-label="文章目錄">
+    <nav class="toc-inner">
+      <p class="toc-title">目錄</p>
+      <ol>
+        {items.map((h) => (
+          <li class={`toc-depth-${h.depth}`}>
+            <a href={`#${h.slug}`} data-toc-link={h.slug}>{h.text}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  </aside>
+)}
+
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]')];
+  const targets = links
+    .map((link) => ({ link, heading: document.getElementById(link.dataset.tocLink ?? '') }))
+    .filter((item): item is { link: HTMLAnchorElement; heading: HTMLElement } => item.heading != null);
+
+  if (targets.length > 0) {
+    // 標題捲到 sticky 導覽列下方一點的位置，就算是「目前段落」
+    const OFFSET = 140;
+    let ticking = false;
+    let current: HTMLAnchorElement | null = null;
+
+    function update() {
+      ticking = false;
+      let active = targets[0].link;
+      for (const { link, heading } of targets) {
+        if (heading.getBoundingClientRect().top - OFFSET <= 0) active = link;
+        else break;
+      }
+      // 捲到頁底時，最後幾個短段落可能永遠到不了上方，直接標最後一個
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+        active = targets[targets.length - 1].link;
+      }
+      if (active === current) return;
+      current?.removeAttribute('aria-current');
+      active.setAttribute('aria-current', 'true');
+      current = active;
+    }
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(update);
+      },
+      { passive: true },
+    );
+    window.addEventListener('resize', update, { passive: true });
+    update();
+  }
+</script>
+
+<style>
+  /* 文章本身維持 800px 寬，目錄放在右側留白處，不擠壓正文 */
+  .toc {
+    display: none;
+  }
+
+  @media (min-width: 1280px) {
+    .toc {
+      display: block;
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: calc(100% + 2.5rem);
+      width: min(15rem, calc((100vw - 800px) / 2 - 3.5rem));
+    }
+  }
+
+  .toc-inner {
+    position: sticky;
+    top: 7.5rem;
+    max-height: calc(100vh - 10rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .toc-title {
+    margin: 0 0 0.5rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-left: 1px solid var(--border);
+  }
+
+  li {
+    margin: 0;
+  }
+
+  a {
+    display: block;
+    margin-left: -1px;
+    padding: 0.3rem 0 0.3rem 0.875rem;
+    border-left: 2px solid transparent;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    transition: color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .toc-depth-3 a {
+    padding-left: 1.75rem;
+    font-size: 0.75rem;
+  }
+
+  a:hover {
+    color: var(--fg);
+  }
+
+  a[aria-current='true'] {
+    color: var(--accent);
+    border-left-color: var(--accent);
+  }
+
+  a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+</style>
