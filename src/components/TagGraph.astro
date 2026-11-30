@@ -214,7 +214,6 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       nodesG?.appendChild(g);
 
       g.addEventListener('pointerdown', (e) => startDrag(e, n));
-      g.addEventListener('click', () => onNodeClick(n));
       g.addEventListener('mouseenter', () => hover(n));
       g.addEventListener('mouseleave', clearHover);
       g.addEventListener('focus', () => {
@@ -260,24 +259,168 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       nodes[normalizedIndex].el?.focus();
     }
 
+    type GraphNode = (typeof nodes)[number];
+
+    // ---------- 座標換算（快取 SVG 尺寸，避免每幀強制重新排版） ----------
+    let svgRect: DOMRect | null = null;
+    const invalidateRect = () => (svgRect = null);
+    window.addEventListener('resize', invalidateRect, { passive: true });
+    window.addEventListener('scroll', invalidateRect, { passive: true, capture: true });
+
+    function getRect() {
+      if (!svgRect) svgRect = svg!.getBoundingClientRect();
+      return svgRect;
+    }
+
+    function toView(clientX: number, clientY: number) {
+      const rect = getRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * W,
+        y: ((clientY - rect.top) / rect.height) * H,
+      };
+    }
+
+    function clientToViewScale() {
+      return W / getRect().width;
+    }
+
+    // ---------- 鏡頭（平移 / 縮放） ----------
     let tx = 0;
     let ty = 0;
     let k = 1;
+    const MIN_K = 0.4;
+    const MAX_K = 4;
+    const clampK = (value: number) => Math.min(MAX_K, Math.max(MIN_K, value));
 
     function applyTransform() {
-      transformG?.setAttribute('transform', `translate(${tx} ${ty}) scale(${k})`);
+      transformG?.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${k.toFixed(4)})`);
     }
 
+    type CameraMode = 'idle' | 'tween' | 'zoom' | 'inertia';
+    let cameraMode: CameraMode = 'idle';
+    let cameraRaf = 0;
+    let cameraPrev = 0;
+    const tween = { fromCX: 0, fromCY: 0, fromK: 1, toCX: 0, toCY: 0, toK: 1, start: 0, dur: 420 };
+    // 聚焦中的節點：鏡頭會持續把它保持在畫面正中央，直到使用者自行平移或縮放
+    let centerLock: GraphNode | null = null;
+
+    function keepCentered() {
+      if (!centerLock || cameraMode !== 'idle') return;
+      tx = W / 2 - k * centerLock.x;
+      ty = H / 2 - k * centerLock.y;
+      applyTransform();
+    }
+
+    // 以節點為中心，算出能把它和所有相連節點一起放進畫面的倍率
+    function fitZoomFor(n: GraphNode) {
+      const PAD = compact ? 56 : 70;
+      let ex = 0;
+      let ey = 0;
+      edges.forEach((e) => {
+        const other = e.source === n ? e.target : e.target === n ? e.source : null;
+        if (!other) return;
+        ex = Math.max(ex, Math.abs(other.x - n.x));
+        ey = Math.max(ey, Math.abs(other.y - n.y));
+      });
+      const kx = ex > 0 ? (W / 2 - PAD) / ex : Infinity;
+      const ky = ey > 0 ? (H / 2 - PAD) / ey : Infinity;
+      return Math.min(compact ? 2.2 : 2.4, Math.max(1, Math.min(kx, ky)));
+    }
+    const zoom = { goalK: 1, sx: 0, sy: 0, wx: 0, wy: 0 };
+    let inertiaVX = 0;
+    let inertiaVY = 0;
+
+    function cancelCameraAnimation() {
+      if (cameraRaf) cancelAnimationFrame(cameraRaf);
+      cameraRaf = 0;
+      cameraMode = 'idle';
+      inertiaVX = 0;
+      inertiaVY = 0;
+    }
+
+    function runCamera(mode: CameraMode) {
+      cameraMode = mode;
+      if (cameraRaf) return;
+      cameraPrev = performance.now();
+      cameraRaf = requestAnimationFrame(cameraTick);
+    }
+
+    function cameraTick(now: number) {
+      cameraRaf = 0;
+      const dt = Math.min(50, Math.max(1, now - cameraPrev));
+      cameraPrev = now;
+      let more = false;
+
+      if (cameraMode === 'tween') {
+        // 以視野中心 + 對數縮放插值，焦點不會在動畫途中飄移
+        const p = Math.min(1, (now - tween.start) / tween.dur);
+        const e = 1 - Math.pow(1 - p, 3);
+        if (centerLock) {
+          // 節點若還在移動，終點跟著它走
+          tween.toCX = centerLock.x;
+          tween.toCY = centerLock.y;
+        }
+        const ck = tween.fromK * Math.pow(tween.toK / tween.fromK, e);
+        const cx = tween.fromCX + (tween.toCX - tween.fromCX) * e;
+        const cy = tween.fromCY + (tween.toCY - tween.fromCY) * e;
+        k = ck;
+        tx = W / 2 - ck * cx;
+        ty = H / 2 - ck * cy;
+        more = p < 1;
+      } else if (cameraMode === 'zoom') {
+        // 滾輪縮放平滑追上目標倍率，並固定游標下的那一點
+        const t = 1 - Math.pow(1 - 0.24, dt / (1000 / 60));
+        k *= Math.pow(zoom.goalK / k, t);
+        if (Math.abs(Math.log(zoom.goalK / k)) < 0.0015) k = zoom.goalK;
+        else more = true;
+        tx = zoom.sx - zoom.wx * k;
+        ty = zoom.sy - zoom.wy * k;
+      } else if (cameraMode === 'inertia') {
+        tx += inertiaVX * dt;
+        ty += inertiaVY * dt;
+        const decay = Math.pow(0.9, dt / (1000 / 60));
+        inertiaVX *= decay;
+        inertiaVY *= decay;
+        more = Math.hypot(inertiaVX, inertiaVY) > 0.01;
+      }
+
+      applyTransform();
+      if (more) cameraRaf = requestAnimationFrame(cameraTick);
+      else cameraMode = 'idle';
+    }
+
+    function setCamera(cx: number, cy: number, ck: number, animate: boolean) {
+      cancelCameraAnimation();
+      if (animate && !prefersReduced) {
+        Object.assign(tween, {
+          fromCX: (W / 2 - tx) / k,
+          fromCY: (H / 2 - ty) / k,
+          fromK: k,
+          toCX: cx,
+          toCY: cy,
+          toK: ck,
+          start: performance.now(),
+        });
+        runCamera('tween');
+      } else {
+        k = ck;
+        tx = W / 2 - ck * cx;
+        ty = H / 2 - ck * cy;
+        applyTransform();
+      }
+    }
+
+    // ---------- 力導向模擬（含降溫，收尾不抖動） ----------
     function render() {
       edges.forEach((e) => {
         if (!e.el || !e.source || !e.target) return;
-        e.el.setAttribute('x1', String(e.source.x));
-        e.el.setAttribute('y1', String(e.source.y));
-        e.el.setAttribute('x2', String(e.target.x));
-        e.el.setAttribute('y2', String(e.target.y));
+        e.el.setAttribute('x1', e.source.x.toFixed(2));
+        e.el.setAttribute('y1', e.source.y.toFixed(2));
+        e.el.setAttribute('x2', e.target.x.toFixed(2));
+        e.el.setAttribute('y2', e.target.y.toFixed(2));
       });
       nodes.forEach((n) => {
-        n.el?.setAttribute('transform', `translate(${n.x} ${n.y})`);
+        n.el?.setAttribute('transform', `translate(${n.x.toFixed(2)} ${n.y.toFixed(2)})`);
       });
     }
 
@@ -287,8 +430,18 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
     const CENTER = compact ? 0.006 : 0.004;
     const DAMPING = 0.8;
     const BOUNDARY = compact ? 42 : 54;
+    const MAX_SPEED = 40;
+    const ALPHA_MIN = 0.003;
+    const ALPHA_DECAY = 1 - Math.pow(ALPHA_MIN, 1 / 300);
+    const DRAG_ALPHA = 0.6;
 
-    function step(frameScale = 1) {
+    let alpha = 1;
+    let alphaTarget = 0;
+
+    function step(frameScale = 1, cooling = true) {
+      if (cooling) alpha += (alphaTarget - alpha) * (1 - Math.pow(1 - ALPHA_DECAY, frameScale));
+      const strength = cooling ? alpha : 1;
+
       nodes.forEach((n) => {
         n.ax = 0;
         n.ay = 0;
@@ -315,8 +468,8 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
               ? (compact ? 54 : 66)
               : a.r + b.r + (compact ? 22 : 16);
           const collision = d < minimumDistance ? (minimumDistance - d) * 0.09 : 0;
-          const fx = (dx / d) * (f + collision);
-          const fy = (dy / d) * (f + collision);
+          const fx = (dx / d) * (f + collision) * strength;
+          const fy = (dy / d) * (f + collision) * strength;
           a.ax += fx;
           a.ay += fy;
           b.ax -= fx;
@@ -328,7 +481,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
         const dx = e.target.x - e.source.x;
         const dy = e.target.y - e.source.y;
         const d = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-        const f = (d - REST) * SPRING;
+        const f = (d - REST) * SPRING * strength;
         const fx = (dx / d) * f;
         const fy = (dy / d) * f;
         e.source.ax += fx;
@@ -336,6 +489,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
         e.target.ax -= fx;
         e.target.ay -= fy;
       });
+      const damping = Math.pow(DAMPING, frameScale);
       nodes.forEach((n) => {
         if (n.fx != null && n.fy != null) {
           n.x = n.fx;
@@ -344,11 +498,15 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
           n.vy = 0;
           return;
         }
-        n.ax += (W / 2 - n.x) * CENTER;
-        n.ay += (H / 2 - n.y) * CENTER;
-        const damping = Math.pow(DAMPING, frameScale);
+        n.ax += (W / 2 - n.x) * CENTER * strength;
+        n.ay += (H / 2 - n.y) * CENTER * strength;
         n.vx = (n.vx + n.ax * frameScale) * damping;
         n.vy = (n.vy + n.ay * frameScale) * damping;
+        const speed = Math.hypot(n.vx, n.vy);
+        if (speed > MAX_SPEED) {
+          n.vx = (n.vx / speed) * MAX_SPEED;
+          n.vy = (n.vy / speed) * MAX_SPEED;
+        }
         n.x += n.vx * frameScale;
         n.y += n.vy * frameScale;
         n.x = Math.max(BOUNDARY, Math.min(W - BOUNDARY, n.x));
@@ -356,182 +514,274 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       });
     }
 
-    let running = false;
-    let raf = 0;
+    let simRunning = false;
+    let simRaf = 0;
+    let simPrev = 0;
+    let idleFrames = 0;
+    let visible = !('IntersectionObserver' in window);
+
+    function scheduleSimulation() {
+      if (simRaf || !simRunning || !visible) return;
+      simPrev = performance.now();
+      simRaf = requestAnimationFrame(simLoop);
+    }
+
+    function simLoop(now: number) {
+      simRaf = 0;
+      const frameScale = Math.min(2, Math.max(0.5, (now - simPrev) / (1000 / 60)));
+      simPrev = now;
+      step(frameScale);
+      render();
+      keepCentered();
+      let speed = 0;
+      nodes.forEach((n) => (speed += Math.abs(n.vx) + Math.abs(n.vy)));
+      idleFrames = speed < 0.08 ? idleFrames + 1 : 0;
+      const cooled = alphaTarget === 0 && (alpha < ALPHA_MIN || idleFrames > 40);
+      if (cooled) {
+        simRunning = false;
+        return;
+      }
+      scheduleSimulation();
+    }
 
     function startSimulation() {
-      if (running || prefersReduced) return;
-      running = true;
-      let idleFrames = 0;
-      let previousTime = performance.now();
-      function loop(now: number) {
-        const frameScale = Math.min(2, Math.max(0.5, (now - previousTime) / (1000 / 60)));
-        previousTime = now;
-        step(frameScale);
-        render();
-        let speed = 0;
-        nodes.forEach((n) => (speed += Math.abs(n.vx) + Math.abs(n.vy)));
-        idleFrames = speed < 0.08 ? idleFrames + 1 : 0;
-        if (idleFrames > 40) {
-          running = false;
-          return;
+      if (prefersReduced) return;
+      simRunning = true;
+      idleFrames = 0;
+      scheduleSimulation();
+    }
+
+    function reheat(target: number) {
+      alphaTarget = target;
+      alpha = Math.max(alpha, target);
+      startSimulation();
+    }
+
+    // 不在畫面內時暫停模擬，捲到時才開始排版動畫
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((entries) => {
+        visible = entries.some((entry) => entry.isIntersecting);
+        if (visible) {
+          invalidateRect();
+          scheduleSimulation();
+        } else if (simRaf) {
+          cancelAnimationFrame(simRaf);
+          simRaf = 0;
         }
-        raf = requestAnimationFrame(loop);
-      }
-      raf = requestAnimationFrame(loop);
+      }).observe(graph);
     }
 
     function settle() {
       if (prefersReduced) {
-        for (let i = 0; i < 900; i++) step();
+        for (let i = 0; i < 900; i++) step(1, false);
         render();
       } else {
         startSimulation();
       }
     }
 
-    let drag: { node: (typeof nodes)[number]; startX: number; startY: number; nodeX: number; nodeY: number; moved: boolean } | null = null;
-    let suppressClick = false;
-    let activePointerId: number | null = null;
-    let pointerX = 0;
-    let pointerY = 0;
-    let interactionRaf = 0;
+    // ---------- 指標手勢：拖曳節點、平移、雙指縮放 ----------
+    type Gesture =
+      | { kind: 'drag'; node: GraphNode; pointerId: number; startX: number; startY: number; nodeX: number; nodeY: number; moved: boolean }
+      | { kind: 'pan'; pointerId: number; startX: number; startY: number; startTX: number; startTY: number; samples: { t: number; x: number; y: number }[] }
+      | { kind: 'pinch'; startDist: number; startK: number; wx: number; wy: number };
 
-    function capturePointer(e: PointerEvent) {
-      activePointerId = e.pointerId;
-      svg?.setPointerCapture(e.pointerId);
+    const pointers = new Map<number, { x: number; y: number }>();
+    let gesture: Gesture | null = null;
+    let suppressClick = false;
+    let gestureRaf = 0;
+
+    function pinchMetrics() {
+      const [a, b] = [...pointers.values()];
+      const pa = toView(a.x, a.y);
+      const pb = toView(b.x, b.y);
+      return {
+        dist: Math.max(1, Math.hypot(pa.x - pb.x, pa.y - pb.y)),
+        mid: { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 },
+      };
     }
 
-    function startDrag(e: PointerEvent, n: (typeof nodes)[number]) {
-      if (e.button !== 0) return;
+    function releaseDraggedNode() {
+      if (gesture?.kind !== 'drag') return;
+      gesture.node.fx = null;
+      gesture.node.fy = null;
+      suppressClick = gesture.moved;
+      if (prefersReduced) render();
+      else if (gesture.moved) reheat(0);
+    }
+
+    function beginPan(pointerId: number) {
+      centerLock = null;
+      const p = pointers.get(pointerId)!;
+      gesture = { kind: 'pan', pointerId, startX: p.x, startY: p.y, startTX: tx, startTY: ty, samples: [{ t: performance.now(), x: p.x, y: p.y }] };
+      if (bg) bg.style.cursor = 'grabbing';
+    }
+
+    function beginPinch() {
+      centerLock = null;
+      const { dist, mid } = pinchMetrics();
+      gesture = { kind: 'pinch', startDist: dist, startK: k, wx: (mid.x - tx) / k, wy: (mid.y - ty) / k };
+    }
+
+    function onPointerDown(e: PointerEvent, n: GraphNode | null) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
-      capturePointer(e);
-      drag = { node: n, startX: e.clientX, startY: e.clientY, nodeX: n.x, nodeY: n.y, moved: false };
-      pointerX = e.clientX;
-      pointerY = e.clientY;
-      n.vx = 0;
-      n.vy = 0;
-      n.fx = n.x;
-      n.fy = n.y;
-      startSimulation();
+      invalidateRect();
+      cancelCameraAnimation();
+      svg?.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pointers.size === 2) {
+        releaseDraggedNode();
+        suppressClick = true;
+        beginPinch();
+        return;
+      }
+      if (pointers.size > 2) return;
+
+      if (n) {
+        gesture = { kind: 'drag', node: n, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, nodeX: n.x, nodeY: n.y, moved: false };
+        n.vx = 0;
+        n.vy = 0;
+        n.fx = n.x;
+        n.fy = n.y;
+      } else {
+        beginPan(e.pointerId);
+      }
     }
 
-    let panning = false;
-    let panStartX = 0;
-    let panStartY = 0;
-    let panTX = 0;
-    let panTY = 0;
+    function startDrag(e: PointerEvent, n: GraphNode) {
+      onPointerDown(e, n);
+    }
 
-    function flushInteractionFrame() {
-      interactionRaf = 0;
-      const rect = svg!.getBoundingClientRect();
-      if (drag) {
-        const dx = pointerX - drag.startX;
-        const dy = pointerY - drag.startY;
-        const nx = drag.nodeX + (dx * W) / rect.width / k;
-        const ny = drag.nodeY + (dy * H) / rect.height / k;
-        drag.node.fx = nx;
-        drag.node.fy = ny;
+    function flushGesture() {
+      gestureRaf = 0;
+      if (!gesture) return;
+
+      if (gesture.kind === 'drag') {
+        const p = pointers.get(gesture.pointerId);
+        if (!p) return;
+        const scale = clientToViewScale() / k;
+        const nx = gesture.nodeX + (p.x - gesture.startX) * scale;
+        const ny = gesture.nodeY + (p.y - gesture.startY) * scale;
+        gesture.node.fx = nx;
+        gesture.node.fy = ny;
         if (prefersReduced) {
-          drag.node.x = nx;
-          drag.node.y = ny;
+          gesture.node.x = nx;
+          gesture.node.y = ny;
           render();
-        } else if (!running) {
+        } else {
           startSimulation();
         }
-      } else if (panning) {
-        tx = panTX + ((pointerX - panStartX) * W) / rect.width;
-        ty = panTY + ((pointerY - panStartY) * H) / rect.height;
+      } else if (gesture.kind === 'pan') {
+        const p = pointers.get(gesture.pointerId);
+        if (!p) return;
+        const scale = clientToViewScale();
+        tx = gesture.startTX + (p.x - gesture.startX) * scale;
+        ty = gesture.startTY + (p.y - gesture.startY) * scale;
+        applyTransform();
+      } else if (gesture.kind === 'pinch' && pointers.size >= 2) {
+        const { dist, mid } = pinchMetrics();
+        k = clampK(gesture.startK * (dist / gesture.startDist));
+        tx = mid.x - gesture.wx * k;
+        ty = mid.y - gesture.wy * k;
         applyTransform();
       }
     }
 
-    function scheduleInteractionFrame() {
-      if (interactionRaf) return;
-      interactionRaf = requestAnimationFrame(flushInteractionFrame);
-    }
-
     svg?.addEventListener('pointermove', (e) => {
-      if (activePointerId !== e.pointerId) return;
-      pointerX = e.clientX;
-      pointerY = e.clientY;
-      if (drag) {
-        const dx = e.clientX - drag.startX;
-        const dy = e.clientY - drag.startY;
-        if (!drag.moved && Math.hypot(dx, dy) > 3) drag.moved = true;
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (gesture?.kind === 'drag' && !gesture.moved && Math.hypot(e.clientX - gesture.startX, e.clientY - gesture.startY) > 3) {
+        gesture.moved = true;
+        if (!prefersReduced) reheat(DRAG_ALPHA);
       }
-      scheduleInteractionFrame();
+      if (gesture?.kind === 'pan' && gesture.pointerId === e.pointerId) {
+        const now = performance.now();
+        gesture.samples.push({ t: now, x: e.clientX, y: e.clientY });
+        while (gesture.samples.length > 2 && now - gesture.samples[0].t > 100) gesture.samples.shift();
+      }
+      if (!gestureRaf) gestureRaf = requestAnimationFrame(flushGesture);
     });
 
     function endPointer(e: PointerEvent) {
-      if (activePointerId !== e.pointerId) return;
-      pointerX = e.clientX;
-      pointerY = e.clientY;
-      if (interactionRaf) {
-        cancelAnimationFrame(interactionRaf);
-        flushInteractionFrame();
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (gestureRaf) {
+        cancelAnimationFrame(gestureRaf);
+        flushGesture();
       }
-      if (drag) {
-        suppressClick = drag.moved;
-        if (drag.node) {
-          drag.node.fx = null;
-          drag.node.fy = null;
+      pointers.delete(e.pointerId);
+      if (svg?.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
+
+      const current = gesture;
+      if (current?.kind === 'pinch') {
+        // 放開一指後，剩下那一指接手平移
+        const remaining = [...pointers.keys()][0];
+        if (remaining != null) beginPan(remaining);
+        else gesture = null;
+      } else if (current?.kind === 'drag' && current.pointerId === e.pointerId) {
+        releaseDraggedNode();
+        gesture = null;
+        // 指標被 SVG 捕捉後，原生 click 不會落在節點上，所以在這裡判定「點擊」
+        if (!current.moved && e.type === 'pointerup') onNodeClick(current.node);
+        if (!current.node.el?.matches(':hover')) clearHover();
+        window.setTimeout(() => (suppressClick = false), 0);
+      } else if (current?.kind === 'pan' && current.pointerId === e.pointerId) {
+        gesture = null;
+        const now = performance.now();
+        const first = current.samples[0];
+        const last = current.samples[current.samples.length - 1];
+        const dt = last.t - first.t;
+        if (!prefersReduced && e.type === 'pointerup' && dt > 0 && now - last.t < 60) {
+          const scale = clientToViewScale();
+          inertiaVX = ((last.x - first.x) * scale) / dt;
+          inertiaVY = ((last.y - first.y) * scale) / dt;
+          if (Math.hypot(inertiaVX, inertiaVY) > 0.05) runCamera('inertia');
         }
-        if (drag.moved) startSimulation();
-        drag = null;
+      }
+
+      if (pointers.size === 0) {
+        if (bg) bg.style.cursor = 'grab';
         window.setTimeout(() => (suppressClick = false), 0);
       }
-      panning = false;
-      if (bg) bg.style.cursor = 'grab';
-      if (svg?.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
-      activePointerId = null;
     }
 
     svg?.addEventListener('pointerup', endPointer);
     svg?.addEventListener('pointercancel', endPointer);
 
-    bg?.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      cancelCameraAnimation();
-      capturePointer(e);
-      panning = true;
-      panStartX = e.clientX;
-      panStartY = e.clientY;
-      pointerX = e.clientX;
-      pointerY = e.clientY;
-      panTX = tx;
-      panTY = ty;
-      bg.style.cursor = 'grabbing';
-      e.preventDefault();
-    });
-
-    let wheelRaf = 0;
-    let wheelDelta = 0;
-    let wheelX = W / 2;
-    let wheelY = H / 2;
+    bg?.addEventListener('pointerdown', (e) => onPointerDown(e, null));
 
     svg?.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
-        const rect = svg.getBoundingClientRect();
-        wheelX = ((e.clientX - rect.left) / rect.width) * W;
-        wheelY = ((e.clientY - rect.top) / rect.height) * H;
-        const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? rect.height : 1;
-        wheelDelta += e.deltaY * unit;
-        if (!wheelRaf) {
-          wheelRaf = requestAnimationFrame(() => {
-            wheelRaf = 0;
-            cancelCameraAnimation();
-            const factor = Math.exp(Math.max(-120, Math.min(120, -wheelDelta)) * 0.0022);
-            wheelDelta = 0;
-            const nk = Math.min(4, Math.max(0.4, k * factor));
-            tx = wheelX - ((wheelX - tx) / k) * nk;
-            ty = wheelY - ((wheelY - ty) / k) * nk;
-            k = nk;
-            applyTransform();
-          });
+        centerLock = null;
+        if (cameraMode !== 'zoom') {
+          cancelCameraAnimation();
+          zoom.goalK = k;
+        }
+        const p = toView(e.clientX, e.clientY);
+        const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? getRect().height : 1;
+        const delta = Math.max(-120, Math.min(120, -e.deltaY * unit));
+        // 觸控板雙指縮放會帶 ctrlKey 且 delta 很小，給較高靈敏度
+        zoom.goalK = clampK(zoom.goalK * Math.exp(delta * (e.ctrlKey ? 0.01 : 0.0022)));
+        zoom.sx = p.x;
+        zoom.sy = p.y;
+        zoom.wx = (p.x - tx) / k;
+        zoom.wy = (p.y - ty) / k;
+        if (prefersReduced) {
+          k = zoom.goalK;
+          tx = zoom.sx - zoom.wx * k;
+          ty = zoom.sy - zoom.wy * k;
+          applyTransform();
+        } else {
+          runCamera('zoom');
         }
       },
       { passive: false },
@@ -539,47 +789,14 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
 
     bg?.addEventListener('dblclick', resetView);
 
-    let cameraRaf = 0;
-
-    function cancelCameraAnimation() {
-      if (!cameraRaf) return;
-      cancelAnimationFrame(cameraRaf);
-      cameraRaf = 0;
-    }
-
-    function setCamera(cx: number, cy: number, ck: number, animate: boolean) {
-      cancelCameraAnimation();
-      const targetTX = W / 2 - ck * cx;
-      const targetTY = H / 2 - ck * cy;
-      if (animate && !prefersReduced) {
-        const st = { tx, ty, k, t: performance.now(), dur: 320 };
-        function tick(now: number) {
-          const p = Math.min(1, (now - st.t) / st.dur);
-          const e = 1 - Math.pow(1 - p, 3);
-          tx = st.tx + (targetTX - st.tx) * e;
-          ty = st.ty + (targetTY - st.ty) * e;
-          k = st.k + (ck - st.k) * e;
-          applyTransform();
-          if (p < 1) cameraRaf = requestAnimationFrame(tick);
-          else cameraRaf = 0;
-        }
-        cameraRaf = requestAnimationFrame(tick);
-      } else {
-        tx = targetTX;
-        ty = targetTY;
-        k = ck;
-        applyTransform();
-      }
-    }
-
+    // ---------- 聚焦與高亮 ----------
     let focusedId: string | null = null;
 
     function setFocus(id: string | null) {
       focusedId = id;
-      if (id) {
-        const n = nodeById.get(id);
-        if (n) setCamera(n.x, n.y, compact ? 1.55 : 1.7, true);
-      }
+      const n = id ? nodeById.get(id) : undefined;
+      centerLock = n ?? null;
+      if (n) setCamera(n.x, n.y, fitZoomFor(n), true);
       applyOpacity();
     }
 
@@ -591,7 +808,16 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
     function zoomView(factor: number) {
       const centerX = (W / 2 - tx) / k;
       const centerY = (H / 2 - ty) / k;
-      setCamera(centerX, centerY, Math.min(4, Math.max(0.55, k * factor)), true);
+      setCamera(centerX, centerY, Math.min(MAX_K, Math.max(0.55, k * factor)), true);
+    }
+
+    function neighborsOf(n: GraphNode) {
+      const active = new Set<string>([n.id]);
+      edges.forEach((e) => {
+        if (e.source === n) active.add(e.target!.id);
+        if (e.target === n) active.add(e.source!.id);
+      });
+      return active;
     }
 
     function applyOpacity() {
@@ -606,11 +832,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       }
       const f = nodeById.get(focusedId);
       if (!f) return;
-      const active = new Set<string>([focusedId]);
-      edges.forEach((e) => {
-        if (e.source === f) active.add(e.target!.id);
-        if (e.target === f) active.add(e.source!.id);
-      });
+      const active = neighborsOf(f);
       nodes.forEach((n) => {
         const on = active.has(n.id);
         n.el?.classList.toggle('dim', !on);
@@ -625,17 +847,14 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       if (status) status.textContent = `${f.label} · ${f.degree} 個關聯`;
     }
 
-    function hover(n: (typeof nodes)[number]) {
-      if (focusedId) return;
+    function hover(n: GraphNode) {
+      // 拖曳 / 平移途中經過其他節點時不切換高亮，避免閃爍
+      if (focusedId || gesture) return;
       if (status) {
         const typeLabel = n.type === 'tag' ? '標籤' : n.type === 'blog' ? '筆記' : '專案';
         status.textContent = `${typeLabel}「${n.label}」· ${n.degree} 個關聯`;
       }
-      const active = new Set<string>([n.id]);
-      edges.forEach((e) => {
-        if (e.source === n) active.add(e.target!.id);
-        if (e.target === n) active.add(e.source!.id);
-      });
+      const active = neighborsOf(n);
       nodes.forEach((x) => {
         const on = active.has(x.id);
         x.el?.classList.toggle('hl', on);
@@ -649,13 +868,13 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
     }
 
     function clearHover() {
-      if (focusedId) return;
+      if (focusedId || gesture) return;
       nodes.forEach((n) => n.el?.classList.remove('hl', 'dim'));
       edges.forEach((e) => e.el?.classList.remove('hl', 'dim'));
       if (status) status.textContent = defaultStatus;
     }
 
-    function onNodeClick(n: (typeof nodes)[number]) {
+    function onNodeClick(n: GraphNode) {
       if (suppressClick) return;
       if (n.type === 'tag') {
         if (focusedId === n.id) resetView();
