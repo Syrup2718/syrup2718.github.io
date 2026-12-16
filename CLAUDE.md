@@ -1,22 +1,7 @@
-## Development
+# 專案開發指引
 
-When starting the dev server, use background mode:
+開始工作前先閱讀 [AGENTS.md](AGENTS.md)，其中集中維護開發指令、專案結構、設計慣例與內容規則。
 
-```
-npx astro dev --background
-```
+安裝、預覽、內容範例與部署方式請見 [README.md](README.md)。
 
-Manage the background server with `npx astro dev stop`, `npx astro dev status`, and `npx astro dev logs`.
-
-## Documentation
-
-Full documentation: https://docs.astro.build
-
-Consult these guides before working on related tasks:
-
-- [Adding pages, dynamic routes, or middleware](https://docs.astro.build/en/guides/routing/)
-- [Working with Astro components](https://docs.astro.build/en/basics/astro-components/)
-- [Using React, Vue, Svelte, or other framework components](https://docs.astro.build/en/guides/framework-components/)
-- [Adding or managing content](https://docs.astro.build/en/guides/content-collections/)
-- [Adding styles or using Tailwind](https://docs.astro.build/en/guides/styling/)
-- [Supporting multiple languages](https://docs.astro.build/en/guides/internationalization/)
+筆記、專案與閱讀心得共用 `src/components/ReadingContent.astro`；調整閱讀格式時，請修改共用元件，並確認三種內容頁的效果。

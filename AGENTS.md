@@ -44,6 +44,8 @@ npm run build
 | Header (nav + logo) | `src/components/Header.astro` |
 | Footer (copyright + uptime counter) | `src/components/Footer.astro` |
 | Base HTML head + font preload | `src/components/BaseHead.astro` |
+| Shared reading styles, inline TOC, code copy & quote line breaks | `src/components/ReadingContent.astro` |
+| Desktop TOC & active heading tracking | `src/components/TableOfContents.astro` |
 | Tag graph on homepage (blog + projects tags) | `src/components/TagGraph.astro` |
 | Experience timeline on about page | `src/components/Timeline.astro` |
 | Book spine on library shelf | `src/components/BookSpine.astro` |
@@ -67,7 +69,11 @@ npm run build
 
 - **極簡風**：大量留白、無陰影、低動態、單一強調色（秘密書房可有少量互動回饋）
 - 字體大小：基礎 20px，行高 1.8
-- 內容最大寬度：800px
+- 筆記、專案、閱讀心得共用 `ReadingContent.astro`：正文桌面 20px／手機 18px、行高 1.9，程式碼 16px／行高 24px
+- 閱讀格式修改集中在共用元件；關於頁不套用此格式
+- 目錄收錄 h2/h3；筆記與專案在 1280px 以上使用側欄，閱讀心得一律使用展開式目錄
+- 引用區塊保留原始換行；程式碼複製與引用強制換行去重由共用元件的 script 處理
+- 內容最大寬度：一般 800px；閱讀心得外框 920px、心得區 720px
 - 連結 hover 才變色，無底線
 - 狀態標籤：`status` 欄位（已完成/進行中/維護中/封存）對應粉色標籤
 - 專案/文章日期格式：繁中長格式 (2026年7月22日)
@@ -78,7 +84,7 @@ npm run build
 
 **新增筆記**：在 `src/content/blog/` 建立 `.md` 或 `.mdx`，frontmatter 需包含 `title`、`description`、`pubDate`、`tags` (可選)、`heroImage` (可選)、`updatedDate` (可選)
 
-**新增專案**：在 `src/content/projects/` 建立 `.md`，frontmatter 需包含 `title`、`description`、`pubDate`、`tags`、`status` (四選一)、`github`/`demo` (可選)、`heroImage` (可選)
+**新增專案**：在 `src/content/projects/` 建立 `.md` 或 `.mdx`，frontmatter 需包含 `title`、`description`、`pubDate`、`tags`、`status` (四選一)、`github`/`demo` (可選)、`heroImage` (可選)、`updatedDate` (可選)
 
 **新增藏書**：在 `src/content/library/` 建立 `.md` 或 `.mdx`，frontmatter 需包含 `title`、`author`、`description`、`finishedDate`、`rating` (0–5)、`tags` (可選)、`cover` (可選)、`spineColor` (六位數色碼，可選)、`favorite` (可選)、`sample` (正式藏書維持 false)
 

@@ -6,7 +6,8 @@
 
 - **極簡風** 設計：暖米白背景、粉灰玫瑰強調色、Setofont Variable 字體
 - **靜態生成**：主要內容零框架，僅在搜尋、標籤圖與小功能載入輕量 JavaScript
-- **內容集合**：筆記、專案分離管理，支援 MDX
+- **內容集合**：筆記、專案、藏書分離管理，支援 Markdown 與 MDX
+- **共用閱讀格式**：標題分級、響應式目錄、引用換行與程式碼一鍵複製
 - **秘密書房**：三連點關於頁頭像進入，可搜尋的閱讀書架與心得頁
 - **自動優化**：圖片優化、Sitemap、RSS Feed、Open Graph
 
@@ -28,6 +29,8 @@
 │   │   ├── Header.astro         # 導覽列 + Logo
 │   │   ├── Footer.astro         # 版權 + 陪伴天數計時器
 │   │   ├── BaseHead.astro       # HTML head + 字體預載
+│   │   ├── ReadingContent.astro # 共用正文、展開式目錄與程式碼複製
+│   │   ├── TableOfContents.astro # 桌面側欄目錄與目前章節標示
 │   │   ├── BookSpine.astro      # 書架上的書背
 │   │   ├── TagGraph.astro       # 首頁的標籤關聯圖 (筆記 + 專案)
 │   │   ├── Timeline.astro       # 關於頁的經歷時間軸
@@ -35,7 +38,7 @@
 │   │   └── HeaderLink.astro     # 導覽連結 (含 active 狀態)
 │   ├── content/
 │   │   ├── blog/                # 筆記文章 (.md/.mdx)
-│   │   ├── projects/            # 專案作品 (.md)
+│   │   ├── projects/            # 專案作品 (.md/.mdx)
 │   │   └── library/             # 藏書與閱讀心得 (.md/.mdx)
 │   ├── layouts/
 │   │   ├── BlogPost.astro       # 筆記詳細頁版型
@@ -64,15 +67,27 @@
 └── tsconfig.json
 ```
 
-## 🛠️ 指令
+## 🛠️ 本機開發
+
+需要 Node.js **22.12.0 以上**。首次啟動：
+
+```powershell
+npm ci
+npm run font:subset
+npx astro dev --background
+```
+
+開啟 <http://localhost:4321>。開發伺服器統一使用背景模式。
 
 | 指令 | 說明 |
 |------|------|
-| `npm install` | 安裝依賴 |
+| `npm ci` | 依 lockfile 安裝依賴 |
 | `npm run font:subset` | 依目前網站文字重新產生 Setofont 子集 |
 | `npx astro dev --background` | 背景啟動開發伺服器 (localhost:4321) |
 | `npx astro dev stop` | 停止背景伺服器 |
-| `npm run build` | 建構生產站點至 `./dist/` |
+| `npx astro dev status` | 查看背景伺服器狀態 |
+| `npx astro dev logs` | 查看背景伺服器日誌 |
+| `npm run build` | 自動更新字型子集，再建構至 `./dist/` |
 | `npm run preview` | 本地預覽建構結果 |
 
 ## 📝 內容管理
@@ -93,7 +108,7 @@ updatedDate: 2026-07-23 # 可選
 ```
 
 ### 新增專案
-在 `src/content/projects/` 建立 `.md`：
+在 `src/content/projects/` 建立 `.md` 或 `.mdx`：
 ```yaml
 ---
 title: "專案名稱"
@@ -104,6 +119,7 @@ status: "已完成"  # 已完成/進行中/維護中/封存
 github: "https://github.com/..."  # 可選
 demo: "https://demo.example.com"  # 可選
 heroImage: ./cover.jpg            # 可選
+updatedDate: 2026-07-23          # 可選
 ---
 ```
 
@@ -126,7 +142,26 @@ sample: false              # 正式藏書請維持 false
 這裡撰寫完整閱讀心得……
 ```
 
-圖書館不會出現在主導覽或 sitemap；在關於頁連點頭像三次即可進入。
+秘密書房不會出現在主導覽或 sitemap，心得頁亦設定 `noindex, nofollow`；在關於頁連點頭像三次即可進入。
+
+### 正文與閱讀格式
+
+筆記、專案與閱讀心得均使用 `src/components/ReadingContent.astro`。修改正文排版、引用或程式碼複製功能時，優先調整此元件，避免在各版型重複設定。
+
+- 使用 `##`、`###`、`####` 區分章節；大章節帶底線，子章節帶玫瑰色側線。
+- 目錄收錄 `##` 與 `###`。筆記與專案在 1280px 以上顯示側欄，其餘寬度使用可展開目錄；閱讀心得一律使用可展開目錄。
+- 引用區塊保留原始換行，不必在行尾加空白；一般正文仍依 Markdown 段落規則排版。
+- 圍欄程式碼區塊支援複製，會保留縮排與換行；標示語言可套用語法高亮。複製與引用強制換行的去重處理需要 JavaScript。
+
+例如，備註可以直接逐行撰寫：
+
+```markdown
+> **備註：**
+> 第一點
+> 第二點
+```
+
+關於頁僅沿用 `BlogPost.astro` 的外框，不套用正文閱讀格式。
 
 ### 字型子集
 
@@ -153,8 +188,10 @@ npx astro dev --background
 --font-seto: 'Setofont Variable', system-ui, sans-serif;
 ```
 
-- 基礎字體：20px / 行高 1.8
-- 內容最大寬度：800px
+- 全站基礎字體：桌面 20px、手機 18px，行高 1.8
+- 正文閱讀字體：桌面 20px、手機 18px，行高 1.9
+- 程式碼：16px、行高 24px；桌面側欄目錄：主項 16px、子項 15px；展開式目錄：18px
+- 一般內容最大寬度：800px；閱讀心得頁外框 920px、心得區 720px
 - 大致維持無陰影與低動態；秘密書房使用少量互動回饋
 
 ## 🚀 部署
