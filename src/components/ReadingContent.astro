@@ -1,0 +1,287 @@
+---
+import type { MarkdownHeading } from 'astro';
+import TableOfContents from './TableOfContents.astro';
+
+interface Props {
+  headings?: MarkdownHeading[];
+  sidebar?: boolean;
+}
+
+const { headings = [], sidebar = true } = Astro.props;
+const tocItems = headings.filter(({ depth }) => depth === 2 || depth === 3);
+---
+
+{sidebar && <TableOfContents headings={headings} />}
+{tocItems.length > 0 && (
+  <details class:list={['article-toc', { 'has-sidebar': sidebar }]}>
+    <summary>文章目錄</summary>
+    <nav aria-label="文章目錄">
+      <ol>
+        {tocItems.map(({ depth, slug, text }) => (
+          <li class:list={{ 'toc-subheading': depth === 3 }}>
+            <a href={`#${slug}`}>{text}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  </details>
+)}
+
+<div class="reading-content">
+  <slot />
+</div>
+
+<script>
+  // Markdown 強制斷行已有 <br>，移除其後的原始換行以免 pre-line 重複顯示。
+  document.querySelectorAll('.reading-content blockquote p br').forEach((br) => {
+    const next = br.nextSibling;
+    if (next?.nodeType === Node.TEXT_NODE) {
+      next.textContent = next.textContent?.replace(/^\r?\n/, '') ?? '';
+    }
+  });
+
+  document.querySelectorAll<HTMLElement>('.reading-content pre').forEach((pre) => {
+    const code = pre.querySelector('code');
+    if (!code) return;
+
+    const block = document.createElement('div');
+    block.className = 'code-block';
+    block.style.setProperty('--code-background', pre.style.backgroundColor || '#24292e');
+    block.style.setProperty('--code-foreground', pre.style.color || '#e1e4e8');
+    const toolbar = document.createElement('div');
+    toolbar.className = 'code-toolbar';
+    const button = document.createElement('button');
+    button.type = 'button';
+    const icon = document.createElement('i');
+    icon.className = 'fa-regular fa-copy';
+    icon.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.textContent = '複製';
+    button.append(icon, label);
+    button.setAttribute('aria-label', '複製程式碼');
+    button.setAttribute('aria-live', 'polite');
+    toolbar.append(button);
+    pre.before(block);
+    block.append(toolbar, pre);
+
+    let resetTimer: number | undefined;
+    button.addEventListener('click', async () => {
+      window.clearTimeout(resetTimer);
+      button.disabled = true;
+      try {
+        await navigator.clipboard.writeText(code.textContent ?? '');
+        label.textContent = '已複製';
+        icon.className = 'fa-solid fa-check';
+      } catch {
+        label.textContent = '請重試';
+        icon.className = 'fa-solid fa-arrow-rotate-right';
+      } finally {
+        button.disabled = false;
+        resetTimer = window.setTimeout(() => {
+          label.textContent = '複製';
+          icon.className = 'fa-regular fa-copy';
+        }, 3000);
+      }
+    });
+  });
+</script>
+
+<style>
+  .reading-content {
+    font-size: 1.25rem;
+    line-height: 1.9;
+    overflow-wrap: anywhere;
+  }
+
+  .reading-content :global(p),
+  .reading-content :global(ul),
+  .reading-content :global(ol) {
+    margin-block: 0 1.25em;
+  }
+
+  .reading-content :global(:is(h2, h3, h4, h5, h6)) {
+    margin-block: 2em 0.75em;
+    line-height: 1.5;
+    letter-spacing: 0;
+    font-weight: 700;
+    scroll-margin-top: 10rem;
+  }
+
+  .reading-content :global(h2) {
+    margin-block: 3rem 1.25rem;
+    padding-bottom: 0.35em;
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 50%, var(--border));
+    font-size: 1.75em;
+  }
+
+  .reading-content :global(h3) {
+    margin-block: 2.25rem 1rem;
+    padding-left: 0.625em;
+    border-left: 3px solid var(--accent);
+    font-size: 1.35em;
+  }
+
+  .reading-content :global(h4) {
+    margin-block: 1.75rem 0.75rem;
+    font-size: 1.15em;
+  }
+
+  .reading-content :global(h5) { font-size: 1.05em; }
+  .reading-content :global(h6) { font-size: 1em; }
+
+  .reading-content :global(:is(h2, h3, h4, h5, h6) + :is(h2, h3, h4, h5, h6)) {
+    margin-top: 1em;
+  }
+
+  .reading-content :global(ul ul),
+  .reading-content :global(ul ol),
+  .reading-content :global(ol ul),
+  .reading-content :global(ol ol) {
+    margin-block: 0.5em 0;
+  }
+
+  .reading-content :global(li > p:last-child),
+  .reading-content :global(blockquote > :last-child),
+  .reading-content > :global(:last-child) {
+    margin-bottom: 0;
+  }
+
+  .reading-content :global(blockquote) {
+    margin-block: 1.5em;
+    padding: 0.75em 1em;
+    color: var(--fg);
+    font-size: 1em;
+    font-style: normal;
+  }
+
+  .reading-content :global(blockquote p) {
+    white-space: pre-line;
+  }
+
+  .reading-content :global(pre) {
+    max-width: 100%;
+    margin-block: 1.25rem;
+    padding-block: 0.75rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    tab-size: 4;
+    overflow-wrap: normal;
+  }
+
+  .reading-content :global(pre code) {
+    display: block;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .reading-content :global(.code-block) {
+    position: relative;
+    min-width: 0;
+    margin-block: 1.25rem;
+  }
+
+  .reading-content :global(.code-block pre) {
+    margin: 0;
+    padding-right: 7.5rem;
+    border-color: color-mix(in srgb, var(--code-foreground) 16%, transparent);
+  }
+
+  .reading-content :global(.code-toolbar) {
+    position: absolute;
+    top: 0.125rem;
+    right: 0.5rem;
+  }
+
+  .reading-content :global(.code-toolbar button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 5.75rem;
+    min-height: 44px;
+    padding: 0.25rem 0.625rem;
+    border: 0;
+    border-radius: 6px;
+    background: var(--code-background);
+    color: var(--code-foreground);
+    font: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+
+  .reading-content :global(.code-toolbar button:hover) {
+    background: color-mix(in srgb, var(--code-background) 90%, var(--code-foreground));
+  }
+
+  .reading-content :global(.code-toolbar button:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .reading-content :global(table) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    font-size: 0.9em;
+    line-height: 1.7;
+    white-space: normal;
+  }
+
+  .reading-content :global(img) {
+    display: block;
+    margin-inline: auto;
+  }
+
+  .article-toc {
+    margin-bottom: 2rem;
+    padding-block: 0.875rem;
+    border-block: 1px solid var(--border);
+    font-size: 1.125rem;
+  }
+
+  .article-toc summary {
+    cursor: pointer;
+    min-height: 44px;
+  }
+
+  .article-toc summary:focus-visible,
+  .article-toc a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+
+  .article-toc nav {
+    max-height: 50vh;
+    overflow-y: auto;
+    margin-top: 0.75rem;
+  }
+
+  .article-toc ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .article-toc li { margin: 0; }
+  .article-toc .toc-subheading { padding-left: 1rem; }
+
+  .article-toc a {
+    display: block;
+    min-height: 36px;
+    padding-block: 0.25rem;
+    color: var(--fg);
+    line-height: 1.5;
+  }
+
+  .article-toc a:hover { color: var(--accent-hover); }
+
+  @media (min-width: 1280px) {
+    .article-toc.has-sidebar { display: none; }
+  }
+
+  @media (max-width: 640px) {
+    .reading-content { font-size: 1.125rem; }
+  }
+
+</style>

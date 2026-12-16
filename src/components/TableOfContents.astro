@@ -79,8 +79,8 @@ const items = Astro.props.headings.filter((h) => h.depth === 2 || h.depth === 3)
       position: absolute;
       top: 0;
       bottom: 0;
-      left: calc(100% + 2.5rem);
-      width: min(15rem, calc((100vw - 800px) / 2 - 3.5rem));
+      left: calc(100% + 2rem);
+      width: min(17rem, calc((100vw - 800px) / 2 - 2.5rem));
     }
   }
 
@@ -95,7 +95,7 @@ const items = Astro.props.headings.filter((h) => h.depth === 2 || h.depth === 3)
 
   .toc-title {
     margin: 0 0 0.5rem;
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     letter-spacing: 0.08em;
     color: var(--muted);
   }
@@ -114,25 +114,27 @@ const items = Astro.props.headings.filter((h) => h.depth === 2 || h.depth === 3)
   a {
     display: block;
     margin-left: -1px;
-    padding: 0.3rem 0 0.3rem 0.875rem;
+    padding: 0.2rem 0.25rem 0.2rem 0.875rem;
     border-left: 2px solid transparent;
-    font-size: 0.8125rem;
+    font-size: 1rem;
     line-height: 1.5;
-    color: var(--muted);
+    color: var(--fg);
+    overflow-wrap: anywhere;
     transition: color 0.2s ease, border-color 0.2s ease;
   }
 
   .toc-depth-3 a {
     padding-left: 1.75rem;
-    font-size: 0.75rem;
+    font-size: 0.9375rem;
   }
 
   a:hover {
-    color: var(--fg);
+    color: var(--accent-hover);
   }
 
   a[aria-current='true'] {
-    color: var(--accent);
+    color: var(--fg);
+    font-weight: 700;
     border-left-color: var(--accent);
   }
 

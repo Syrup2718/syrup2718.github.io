@@ -5,11 +5,11 @@ import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
-import TableOfContents from '../components/TableOfContents.astro';
+import ReadingContent from '../components/ReadingContent.astro';
 
-type Props = CollectionEntry<'blog'>['data'] & { headings?: MarkdownHeading[] };
+type Props = CollectionEntry<'blog'>['data'] & { headings?: MarkdownHeading[]; readingLayout?: boolean };
 
-const { title, description, pubDate, updatedDate, heroImage, tags, headings = [] } = Astro.props;
+const { title, description, pubDate, updatedDate, heroImage, tags, headings = [], readingLayout = false } = Astro.props;
 ---
 
 <!doctype html>
@@ -21,8 +21,6 @@ const { title, description, pubDate, updatedDate, heroImage, tags, headings = []
     <Header />
     <main>
       <article style="position: relative;">
-        <TableOfContents headings={headings} />
-
         {heroImage && (
           <div style="margin-bottom: 2.5rem;">
             <Image src={heroImage} alt="" width={1020} height={510} style="width: 100%; height: auto; display: block; border-radius: 8px;" />
@@ -52,9 +50,11 @@ const { title, description, pubDate, updatedDate, heroImage, tags, headings = []
           )}
         </header>
 
-        <div class="post-content" style="font-size: 1.0625rem; line-height: 1.85;">
-          <slot />
-        </div>
+        {readingLayout ? (
+          <ReadingContent headings={headings}><slot /></ReadingContent>
+        ) : (
+          <div class="post-content"><slot /></div>
+        )}
       </article>
     </main>
     <Footer />
@@ -62,9 +62,12 @@ const { title, description, pubDate, updatedDate, heroImage, tags, headings = []
 </html>
 
 <style>
-  /* 點目錄跳轉時，標題不要被 sticky 導覽列蓋住 */
-  .post-content :global(h2),
-  .post-content :global(h3) {
+  .post-content {
+    font-size: 1.0625rem;
+    line-height: 1.85;
+  }
+
+  .post-content :global(:where(h2, h3)) {
     scroll-margin-top: 7rem;
   }
 </style>

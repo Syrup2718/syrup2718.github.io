@@ -1,11 +1,13 @@
 ---
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
+import type { MarkdownHeading } from 'astro';
+import ReadingContent from '../components/ReadingContent.astro';
 import BaseHead from '../components/BaseHead.astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 
-type Props = CollectionEntry<'library'>['data'];
+type Props = CollectionEntry<'library'>['data'] & { headings?: MarkdownHeading[] };
 
 const {
   title,
@@ -18,6 +20,7 @@ const {
   spineColor,
   favorite,
   sample,
+  headings = [],
 } = Astro.props;
 const coverStyle = `--cover-color: ${spineColor};`;
 ---
@@ -80,7 +83,7 @@ const coverStyle = `--cover-color: ${spineColor};`;
             <h2>閱讀心得</h2>
             <span aria-hidden="true">✦</span>
           </div>
-          <slot />
+          <ReadingContent headings={headings} sidebar={false}><slot /></ReadingContent>
         </section>
       </article>
     </main>
@@ -245,7 +248,6 @@ const coverStyle = `--cover-color: ${spineColor};`;
   .book-review {
     max-width: 720px;
     margin: 3rem auto 0;
-    font-size: 1.05rem;
   }
 
   .review-heading {

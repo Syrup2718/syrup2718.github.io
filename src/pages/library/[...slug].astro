@@ -13,9 +13,9 @@ export async function getStaticPaths() {
 type Props = CollectionEntry<'library'>;
 
 const book = Astro.props;
-const { Content } = await render(book);
+const { Content, headings } = await render(book);
 ---
 
-<BookLayout {...book.data}>
+<BookLayout {...book.data} headings={headings}>
   <Content />
 </BookLayout>
