@@ -11,61 +11,18 @@
 - **秘密書房**：三連點關於頁頭像進入，可搜尋的閱讀書架與心得頁
 - **自動優化**：圖片優化、Sitemap、RSS Feed、Open Graph
 
-## 📁 專案結構
+## 📁 常用檔案
 
-```text
-├── .github/workflows/
-│   └── deploy.yml               # 推送 main 後自動部署到 GitHub Pages
-├── public/
-│   ├── fonts/setofont/          # 自動產生的字型子集 (setofont-subset.woff2)
-│   ├── favicon.*、apple-touch-icon.png
-│   └── robots.txt
-├── scripts/
-│   └── subset-font.mjs          # 掃描網站文字並產生字型子集
-├── src/
-│   ├── assets/                  # 圖片素材
-│   │   └── fonts/               # Setofont 完整原始檔 (不直接提供給瀏覽器)
-│   ├── components/              # Astro 元件
-│   │   ├── Header.astro         # 導覽列 + Logo
-│   │   ├── Footer.astro         # 版權 + 陪伴天數計時器
-│   │   ├── BaseHead.astro       # HTML head + 字體預載
-│   │   ├── ReadingContent.astro # 共用正文、展開式目錄與程式碼複製
-│   │   ├── TableOfContents.astro # 桌面側欄目錄與目前章節標示
-│   │   ├── BookSpine.astro      # 書架上的書背
-│   │   ├── TagGraph.astro       # 首頁的標籤關聯圖 (筆記 + 專案)
-│   │   ├── Timeline.astro       # 關於頁的經歷時間軸
-│   │   ├── FormattedDate.astro  # 繁中日期格式化
-│   │   └── HeaderLink.astro     # 導覽連結 (含 active 狀態)
-│   ├── content/
-│   │   ├── blog/                # 筆記文章 (.md/.mdx)
-│   │   ├── projects/            # 專案作品 (.md/.mdx)
-│   │   └── library/             # 藏書與閱讀心得 (.md/.mdx)
-│   ├── layouts/
-│   │   ├── BlogPost.astro       # 筆記詳細頁版型
-│   │   ├── ProjectLayout.astro  # 專案詳細頁版型
-│   │   └── BookLayout.astro     # 閱讀心得頁版型
-│   ├── pages/
-│   │   ├── index.astro          # 首頁
-│   │   ├── about.astro          # 關於頁
-│   │   ├── 404.astro            # 找不到頁面
-│   │   ├── rss.xml.js           # RSS Feed
-│   │   ├── blog/
-│   │   │   ├── index.astro      # 筆記列表
-│   │   │   └── [...slug].astro  # 筆記詳細頁
-│   │   ├── projects/
-│   │   │   ├── index.astro      # 專案列表
-│   │   │   └── [...slug].astro  # 專案詳細頁
-│   │   └── library/
-│   │       ├── index.astro      # 秘密書架 + 搜尋
-│   │       └── [...slug].astro  # 閱讀心得頁
-│   ├── styles/
-│   │   └── global.css           # 全域樣式 + 設計變數
-│   ├── consts.ts                # 站點常數
-│   └── content.config.ts        # 內容集合 Schema
-├── astro.config.mjs
-├── package.json
-└── tsconfig.json
-```
+| 用途 | 檔案 |
+| --- | --- |
+| 首頁版面 | [src/pages/index.astro](src/pages/index.astro) |
+| 首頁置頂作品與站點設定 | [src/consts.ts](src/consts.ts) |
+| 筆記、專案與藏書欄位 | [src/content.config.ts](src/content.config.ts) |
+| 共用正文與展開式目錄 | [src/components/ReadingContent.astro](src/components/ReadingContent.astro) |
+| 桌面側欄目錄 | [src/components/TableOfContents.astro](src/components/TableOfContents.astro) |
+| 全域字體與配色 | [src/styles/global.css](src/styles/global.css) |
+
+完整路由與維護慣例見 [AGENTS.md](AGENTS.md)。
 
 ## 🛠️ 本機開發
 
@@ -81,14 +38,17 @@ npx astro dev --background
 
 | 指令 | 說明 |
 |------|------|
-| `npm ci` | 依 lockfile 安裝依賴 |
-| `npm run font:subset` | 依目前網站文字重新產生 Setofont 子集 |
-| `npx astro dev --background` | 背景啟動開發伺服器 (localhost:4321) |
 | `npx astro dev stop` | 停止背景伺服器 |
 | `npx astro dev status` | 查看背景伺服器狀態 |
 | `npx astro dev logs` | 查看背景伺服器日誌 |
 | `npm run build` | 自動更新字型子集，再建構至 `./dist/` |
 | `npm run preview` | 本地預覽建構結果 |
+
+## 🏠 首頁與置頂作品
+
+「最近筆記」自動顯示最新三篇。「置頂作品」依 `PINNED_PROJECT_IDS` 的順序顯示最多三個專案，每個作品會列出狀態與全部標籤。清單為空時，首頁會隱藏置頂作品區。 [首頁設定](src/consts.ts)
+
+要更換作品，把專案網址的最後一段填入清單。例如 `/projects/001_myblog/` 對應 `001_myblog`。將想放在最上面的作品移到清單第一個位置。
 
 ## 📝 內容管理
 
@@ -114,14 +74,16 @@ updatedDate: 2026-07-23 # 可選
 title: "專案名稱"
 description: "專案簡介"
 pubDate: 2026-07-22
-tags: ["Astro", "TypeScript"]
-status: "已完成"  # 已完成/進行中/維護中/封存
+tags: ["Astro", "TypeScript"]     # 可選，預設空清單
+status: "已完成"                  # 可選，預設已完成
 github: "https://github.com/..."  # 可選
 demo: "https://demo.example.com"  # 可選
 heroImage: ./cover.jpg            # 可選
 updatedDate: 2026-07-23          # 可選
 ---
 ```
+
+專案狀態可選「已完成」、「進行中」、「維護中」或「封存」。
 
 ### 新增藏書
 在 `src/content/library/` 建立 `.md` 或 `.mdx`：
@@ -149,7 +111,7 @@ sample: false              # 正式藏書請維持 false
 筆記、專案與閱讀心得均使用 `src/components/ReadingContent.astro`。修改正文排版、引用或程式碼複製功能時，優先調整此元件，避免在各版型重複設定。
 
 - 使用 `##`、`###`、`####` 區分章節；大章節帶底線，子章節帶玫瑰色側線。
-- 目錄收錄 `##` 與 `###`。筆記與專案在 1280px 以上顯示側欄，其餘寬度使用可展開目錄；閱讀心得一律使用可展開目錄。
+- 目錄收錄 `##` 與 `###`。筆記與專案在 1024px 以上顯示右側目錄，其餘寬度使用可展開目錄。閱讀心得一律使用可展開目錄。
 - 引用區塊保留原始換行，不必在行尾加空白；一般正文仍依 Markdown 段落規則排版。
 - 圍欄程式碼區塊支援複製，會保留縮排與換行；標示語言可套用語法高亮。複製與引用強制換行的去重處理需要 JavaScript。
 
@@ -169,21 +131,17 @@ sample: false              # 正式藏書請維持 false
 `public/fonts/setofont/setofont-subset.woff2`。執行 `npm run build` 時會先自動掃描
 `src/` 內的 `.astro`、`.md`、`.mdx`、`.ts`、`.js`、`.css`、`.json` 與 `.svg`，再更新字型子集。
 
-新增文章後若要立即在開發模式確認新字元，可先執行：
-
-```powershell
-npm run font:subset
-npx astro dev --background
-```
+開發期間新增文章或介面文案後，可執行 `npm run font:subset` 更新本機字型。
 
 ## 🎨 設計系統
 
 ```css
 --bg: #fdfbf7;        /* 暖米白背景 */
 --fg: #2d2a26;        /* 主文字色 */
---muted: #8a847c;     /* 次要文字 */
+--muted: #6e685f;     /* 次要文字 */
 --border: #efe8e0;    /* 分隔線 */
 --accent: #d4a5a5;    /* 粉灰玫瑰強調色 */
+--accent-text: #854a50; /* 文字用深玫瑰色 */
 --accent-light: #f5e6e6; /* 選取/標籤背景 */
 --font-seto: 'Setofont Variable', system-ui, sans-serif;
 ```

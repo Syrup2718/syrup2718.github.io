@@ -75,12 +75,12 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
   </div>
 
   <svg
-    viewBox="0 0 900 560"
+    viewBox="0 0 900 650"
     role="group"
     aria-label="標籤關聯圖：標籤、文章與專案的關聯網路"
     aria-describedby="tag-graph-hint"
   >
-    <rect class="graph-bg" width="900" height="560" rx="12" />
+    <rect class="graph-bg" width="900" height="650" rx="12" />
     <g class="graph-transform">
       <g class="graph-edges"></g>
       <g class="graph-nodes"></g>
@@ -92,7 +92,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
     <li><span class="lg-blog" />筆記文章</li>
     <li><span class="lg-project" />專案</li>
   </ul>
-  <p class="tag-graph-hint" id="tag-graph-hint">一個節點就是一個新的領域！</p>
+  <p class="tag-graph-hint" id="tag-graph-hint">點選標籤看關聯，放大可查看筆記與專案名稱。</p>
 </div>
 
 <script>
@@ -101,7 +101,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const compact = graph.getBoundingClientRect().width < 560;
     const W = compact ? 480 : 900;
-    const H = compact ? 640 : 560;
+    const H = compact ? 720 : 650;
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const transformG = graph.querySelector('.graph-transform');
     const edgesG = graph.querySelector('.graph-edges');
@@ -145,6 +145,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
         fy: null as number | null,
         degree: 0,
         r: 5,
+        labelBox: null as DOMRect | null,
         el: null as SVGElement | null,
       };
     });
@@ -197,8 +198,9 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       g.appendChild(title);
       const text = document.createElementNS(SVG_NS, 'text');
       text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('y', String(n.r + (compact ? 15 : 13)));
-      text.textContent = compactLabel(n.label, n.type === 'tag' ? 15 : 18);
+      text.setAttribute('y', String(n.r + (compact ? 21 : 17)));
+      const labelLimit = n.type === 'tag' ? 15 : compact ? 14 : 18;
+      text.textContent = compactLabel(n.label, labelLimit);
       g.appendChild(text);
       g.classList.add('node', `node-${n.type}`);
       g.setAttribute('tabindex', nodeIndex === 0 ? '0' : '-1');
@@ -294,6 +296,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
 
     function applyTransform() {
       transformG?.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${k.toFixed(4)})`);
+      graph.classList.toggle('is-zoomed', k >= 1.2);
     }
 
     type CameraMode = 'idle' | 'tween' | 'zoom' | 'inertia';
@@ -426,10 +429,12 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
 
     const REPULSION = compact ? 4300 : 4000;
     const SPRING = compact ? 0.024 : 0.02;
-    const REST = compact ? 92 : 130;
+    const REST = compact ? 100 : 142;
     const CENTER = compact ? 0.006 : 0.004;
     const DAMPING = 0.8;
     const BOUNDARY = compact ? 42 : 54;
+    const radiusX = W / 2 - BOUNDARY;
+    const radiusY = H / 2 - BOUNDARY;
     const MAX_SPEED = 40;
     const ALPHA_MIN = 0.003;
     const ALPHA_DECAY = 1 - Math.pow(ALPHA_MIN, 1 / 300);
@@ -474,6 +479,26 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
           a.ay += fy;
           b.ax -= fx;
           b.ay -= fy;
+          if (a.labelBox && b.labelBox) {
+            const aBox = a.labelBox;
+            const bBox = b.labelBox;
+            const labelX = a.x + aBox.x + aBox.width / 2 - (b.x + bBox.x + bBox.width / 2);
+            const labelY = a.y + aBox.y + aBox.height / 2 - (b.y + bBox.y + bBox.height / 2);
+            const overlapX = (aBox.width + bBox.width) / 2 + 10 - Math.abs(labelX);
+            const overlapY = (aBox.height + bBox.height) / 2 + 8 - Math.abs(labelY);
+            if (overlapX > 0 && overlapY > 0) {
+              // 沿重疊較少的方向推開文字，留出間距並保留節點分群。
+              if (overlapX < overlapY) {
+                const push = (labelX < 0 ? -1 : 1) * overlapX * 0.45 * strength;
+                a.ax += push;
+                b.ax -= push;
+              } else {
+                const push = (labelY < 0 ? -1 : 1) * overlapY * 0.45 * strength;
+                a.ay += push;
+                b.ay -= push;
+              }
+            }
+          }
         }
       }
       edges.forEach((e) => {
@@ -498,8 +523,13 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
           n.vy = 0;
           return;
         }
-        n.ax += (W / 2 - n.x) * CENTER * strength;
-        n.ay += (H / 2 - n.y) * CENTER * strength;
+        const dx = n.x - W / 2;
+        const dy = n.y - H / 2;
+        const distance = Math.hypot(dx / radiusX, dy / radiusY);
+        // 越靠近外圍，越往中心收攏，避免節點沿著畫布直邊排隊。
+        const pull = (CENTER + Math.max(0, distance - 0.78) * 0.14) * strength;
+        n.ax -= dx * pull;
+        n.ay -= dy * pull;
         n.vx = (n.vx + n.ax * frameScale) * damping;
         n.vy = (n.vy + n.ay * frameScale) * damping;
         const speed = Math.hypot(n.vx, n.vy);
@@ -509,8 +539,13 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
         }
         n.x += n.vx * frameScale;
         n.y += n.vy * frameScale;
-        n.x = Math.max(BOUNDARY, Math.min(W - BOUNDARY, n.x));
-        n.y = Math.max(BOUNDARY, Math.min(H - BOUNDARY, n.y));
+        const nextX = n.x - W / 2;
+        const nextY = n.y - H / 2;
+        const nextDistance = Math.hypot(nextX / radiusX, nextY / radiusY);
+        if (nextDistance > 1) {
+          n.x = W / 2 + nextX / nextDistance;
+          n.y = H / 2 + nextY / nextDistance;
+        }
       });
     }
 
@@ -821,6 +856,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
     }
 
     function applyOpacity() {
+      graph.classList.toggle('has-focus', !!focusedId);
       if (!focusedId) {
         nodes.forEach((n) => {
           n.el?.classList.remove('hl', 'dim');
@@ -850,6 +886,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
     function hover(n: GraphNode) {
       // 拖曳 / 平移途中經過其他節點時不切換高亮，避免閃爍
       if (focusedId || gesture) return;
+      graph.classList.add('has-focus');
       if (status) {
         const typeLabel = n.type === 'tag' ? '標籤' : n.type === 'blog' ? '筆記' : '專案';
         status.textContent = `${typeLabel}「${n.label}」· ${n.degree} 個關聯`;
@@ -869,6 +906,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
 
     function clearHover() {
       if (focusedId || gesture) return;
+      graph.classList.remove('has-focus');
       nodes.forEach((n) => n.el?.classList.remove('hl', 'dim'));
       edges.forEach((e) => e.el?.classList.remove('hl', 'dim'));
       if (status) status.textContent = defaultStatus;
@@ -893,9 +931,14 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       });
     });
 
-    settle();
     render();
     applyTransform();
+    void document.fonts.ready.then(() => {
+      nodes.forEach((node) => {
+        if (node.type === 'tag') node.labelBox = node.el?.querySelector('text')?.getBBox() ?? null;
+      });
+      settle();
+    });
   }
 </script>
 
@@ -953,7 +996,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
   }
 
   .tag-graph-controls button:hover {
-    color: var(--accent);
+    color: var(--accent-text);
     background: var(--accent-light);
   }
 
@@ -967,7 +1010,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
     display: block;
     width: 100%;
     height: auto;
-    background: radial-gradient(circle at center, var(--accent-light) 0, var(--bg) 58%);
+    background: color-mix(in srgb, var(--bg) 92%, var(--accent-light));
     border: 1px solid var(--border);
     border-radius: 12px;
     touch-action: pan-y;
@@ -983,20 +1026,20 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
 
   :global(.edge) {
     stroke: var(--muted);
-    stroke-width: 1.25;
-    opacity: 0.48;
+    stroke-width: 1;
+    opacity: 0.28;
     vector-effect: non-scaling-stroke;
     transition: stroke 0.15s ease, opacity 0.15s ease;
   }
 
   :global(.edge.hl) {
-    stroke: var(--accent);
-    stroke-width: 2;
-    opacity: 1;
+    stroke: var(--accent-text);
+    stroke-width: 1.75;
+    opacity: 0.76;
   }
 
   :global(.edge.dim) {
-    opacity: 0.1;
+    opacity: 0.06;
   }
 
   :global(.node) {
@@ -1021,13 +1064,13 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
   :global(.node:focus-visible circle),
   :global(.node:focus-visible path),
   :global(.node:focus-visible rect) {
-    stroke: var(--fg);
+    stroke: var(--accent-text);
     stroke-width: 2.5;
   }
 
   :global(.node text) {
     fill: var(--fg);
-    font-size: 13px;
+    font-size: 17px;
     opacity: 0.88;
     pointer-events: none;
     paint-order: stroke;
@@ -1040,8 +1083,17 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
     font-weight: 500;
   }
 
-  :global(.node.hl text) {
+  .tag-graph :global(.node:not(.node-tag) text) {
+    opacity: 0;
+  }
+
+  .tag-graph.is-zoomed :global(.node:not(.node-tag) text),
+  .tag-graph.has-focus :global(.node:not(.dim) text),
+  .tag-graph :global(.node:focus-visible text) {
     opacity: 1;
+  }
+
+  :global(.node.hl text) {
     font-weight: 500;
   }
 
@@ -1106,7 +1158,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
   .tag-graph-hint {
     text-align: center;
     font-size: 0.8125rem;
-    color: var(--muted-light);
+    color: var(--muted);
     margin: 0.25rem 0 0;
   }
 
@@ -1121,13 +1173,13 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
     }
 
     :global(.node text) {
-      font-size: 15px;
+      font-size: 21px;
       stroke-width: 4px;
     }
 
     :global(.node-blog text),
     :global(.node-project text) {
-      font-size: 14px;
+      font-size: 19px;
     }
 
     .tag-graph-legend {

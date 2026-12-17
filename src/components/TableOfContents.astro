@@ -31,16 +31,16 @@ const items = Astro.props.headings.filter((h) => h.depth === 2 || h.depth === 3)
     .filter((item): item is { link: HTMLAnchorElement; heading: HTMLElement } => item.heading != null);
 
   if (targets.length > 0) {
-    // 標題捲到 sticky 導覽列下方一點的位置，就算是「目前段落」
-    const OFFSET = 140;
     let ticking = false;
     let current: HTMLAnchorElement | null = null;
 
     function update() {
       ticking = false;
+      // 與錨點跳轉使用同一個偏移值，並容許不到 1px 的捲動誤差。
+      const offset = parseFloat(getComputedStyle(targets[0].heading).scrollMarginTop) + 1;
       let active = targets[0].link;
       for (const { link, heading } of targets) {
-        if (heading.getBoundingClientRect().top - OFFSET <= 0) active = link;
+        if (heading.getBoundingClientRect().top <= offset) active = link;
         else break;
       }
       // 捲到頁底時，最後幾個短段落可能永遠到不了上方，直接標最後一個
@@ -73,7 +73,7 @@ const items = Astro.props.headings.filter((h) => h.depth === 2 || h.depth === 3)
     display: none;
   }
 
-  @media (min-width: 1280px) {
+  @media (min-width: 1024px) {
     .toc {
       display: block;
       position: absolute;
@@ -81,6 +81,20 @@ const items = Astro.props.headings.filter((h) => h.depth === 2 || h.depth === 3)
       bottom: 0;
       left: calc(100% + 2rem);
       width: min(17rem, calc((100vw - 800px) / 2 - 2.5rem));
+    }
+  }
+
+  @media (1024px <= width < 1280px) {
+    :global(main:has(> article > .toc)) {
+      --toc-width: 11rem;
+      --toc-gap: 1.5rem;
+      max-width: 1000px;
+      padding-inline-end: calc(var(--toc-width) + var(--toc-gap) + max(1.5rem, env(safe-area-inset-right)));
+    }
+
+    .toc {
+      left: calc(100% + var(--toc-gap));
+      width: var(--toc-width);
     }
   }
 

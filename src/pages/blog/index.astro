@@ -38,7 +38,7 @@ const posts = (await getCollection('blog')).sort(
               {post.data.tags && post.data.tags.length > 0 && (
                 <div style="display: flex; flex-wrap: wrap; gap: 0.375rem; margin-bottom: 0.5rem;">
                   {post.data.tags.map((tag) => (
-                    <span style="font-size: 0.75rem; padding: 0.2rem 0.5rem; background: var(--accent-light); color: var(--accent); border-radius: 4px; font-weight: 500;">
+                    <span style="font-size: 0.75rem; padding: 0.2rem 0.5rem; background: var(--accent-light); color: var(--accent-text); border-radius: 4px; font-weight: 500;">
                       {tag}
                     </span>
                   ))}

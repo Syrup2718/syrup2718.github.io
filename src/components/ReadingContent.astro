@@ -175,21 +175,26 @@ const tocItems = headings.filter(({ depth }) => depth === 2 || depth === 3);
   }
 
   .reading-content :global(.code-block) {
-    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     min-width: 0;
     margin-block: 1.25rem;
+    border: 1px solid color-mix(in srgb, var(--code-foreground) 16%, transparent);
+    border-radius: 8px;
+    background: var(--code-background);
   }
 
   .reading-content :global(.code-block pre) {
+    grid-area: 1 / 1;
     margin: 0;
-    padding-right: 7.5rem;
-    border-color: color-mix(in srgb, var(--code-foreground) 16%, transparent);
+    padding-right: 0.5rem;
+    border: 0;
   }
 
   .reading-content :global(.code-toolbar) {
-    position: absolute;
-    top: 0.125rem;
-    right: 0.5rem;
+    grid-area: 1 / 2;
+    align-self: start;
+    margin: 0.125rem 0.5rem 0 0;
   }
 
   .reading-content :global(.code-toolbar button) {
@@ -276,7 +281,7 @@ const tocItems = headings.filter(({ depth }) => depth === 2 || depth === 3);
 
   .article-toc a:hover { color: var(--accent-hover); }
 
-  @media (min-width: 1280px) {
+  @media (min-width: 1024px) {
     .article-toc.has-sidebar { display: none; }
   }
 
