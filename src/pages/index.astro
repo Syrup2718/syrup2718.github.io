@@ -3,6 +3,7 @@ import BaseHead from '../components/BaseHead.astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import TagGraph from '../components/TagGraph.astro';
+import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import { PINNED_PROJECT_IDS, SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 
@@ -38,9 +39,9 @@ const projects = [...new Set(PINNED_PROJECT_IDS)]
         <p style="font-size: 1.125rem; color: var(--muted); max-width: 400px; margin: 0 auto; line-height: 1.6;">
           {SITE_DESCRIPTION}
         </p>
-        <p class="home-count">
-          共 {allPosts.length} 篇筆記 · {allProjects.length} 個專案
-        </p>
+        <a class="map-link" href="#topic-map">
+          查看主題地圖 <span aria-hidden="true">↓</span>
+        </a>
       </header>
 
       {posts.length > 0 && (
@@ -56,14 +57,12 @@ const projects = [...new Set(PINNED_PROJECT_IDS)]
           <ul class="home-list" role="list">
             {posts.map((post) => (
               <li>
-                <a href={`/blog/${post.id}/`} style="display: block; text-decoration: none; color: inherit;">
-                  <h3>
-                    {post.data.title}
-                  </h3>
-                  <p style="margin: 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-                    {post.data.description}
-                  </p>
-                  <time class="entry-meta" datetime={post.data.pubDate.toISOString()}>
+                <a class="entry-link note-entry" href={`/blog/${post.id}/`}>
+                  <div class="note-copy">
+                    <h3>{post.data.title}</h3>
+                    <p class="entry-description">{post.data.description}</p>
+                  </div>
+                  <time class="note-date" datetime={post.data.pubDate.toISOString()}>
                     {post.data.pubDate.toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' })}
                   </time>
                 </a>
@@ -86,22 +85,31 @@ const projects = [...new Set(PINNED_PROJECT_IDS)]
           <ul class="home-list" role="list">
             {projects.map((project) => (
               <li>
-                <a href={`/projects/${project.id}/`} style="display: block; text-decoration: none; color: inherit;">
-                  <h3>
-                    {project.data.title}
-                  </h3>
-                  <p style="margin: 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-                    {project.data.description}
-                  </p>
-                  <div class="entry-meta project-tags">
-                    <span style="font-size: 0.75rem; padding: 0.2rem 0.5rem; background: var(--accent-light); color: var(--accent-text); border-radius: 4px; font-weight: 500;">
-                      {project.data.status}
-                    </span>
-                    {project.data.tags.map(tag => (
-                      <span style="font-size: 0.75rem; padding: 0.2rem 0.5rem; background: var(--border); color: var(--muted); border-radius: 4px;">
-                        {tag}
+                <a class="entry-link project-entry" href={`/projects/${project.id}/`}>
+                  <div class="project-copy">
+                    <h3>
+                      {project.data.title}
+                    </h3>
+                    <p class="entry-description">
+                      {project.data.description}
+                    </p>
+                    <div class="project-tags">
+                      <span style="font-size: 0.75rem; padding: 0.2rem 0.5rem; background: var(--accent-light); color: var(--accent-text); border-radius: 4px; font-weight: 500;">
+                        {project.data.status}
                       </span>
-                    ))}
+                      {project.data.tags.map(tag => (
+                        <span style="font-size: 0.75rem; padding: 0.2rem 0.5rem; background: var(--border); color: var(--muted); border-radius: 4px;">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div class="project-media" aria-hidden="true">
+                    {project.data.heroImage ? (
+                      <Image src={project.data.heroImage} alt="" width={640} />
+                    ) : (
+                      <i class="fa-regular fa-image"></i>
+                    )}
                   </div>
                 </a>
               </li>
@@ -111,7 +119,7 @@ const projects = [...new Set(PINNED_PROJECT_IDS)]
       )}
 
       <section style="padding: 2rem 0 1rem; border-top: 1px solid var(--border);">
-        <h2 style="font-size: 1.25rem; font-weight: 500; text-align: center; margin-bottom: 1.5rem;">
+        <h2 id="topic-map" tabindex="-1" style="font-size: 1.25rem; font-weight: 500; text-align: center; margin-bottom: 1.5rem;">
           標籤關聯圖
         </h2>
         <TagGraph />
@@ -127,10 +135,17 @@ const projects = [...new Set(PINNED_PROJECT_IDS)]
     text-align: center;
   }
 
-  .home-count {
-    margin: 1.25rem 0 0;
-    color: var(--muted);
+  .map-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 44px;
+    margin-top: 0.625rem;
     font-size: 0.875rem;
+  }
+
+  #topic-map {
+    scroll-margin-top: 7rem;
   }
 
   .home-section {
@@ -161,8 +176,9 @@ const projects = [...new Set(PINNED_PROJECT_IDS)]
     font-weight: 500;
   }
 
+  .map-link:focus-visible,
   .section-link:focus-visible,
-  .home-list a:focus-visible {
+  .entry-link:focus-visible {
     outline: 2px solid var(--accent-text);
     outline-offset: 3px;
   }
@@ -182,31 +198,94 @@ const projects = [...new Set(PINNED_PROJECT_IDS)]
     border-top: 1px solid var(--border);
   }
 
+  .entry-link {
+    display: block;
+    color: inherit;
+  }
+
+  .note-entry {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    grid-template-areas: "date copy";
+    align-items: baseline;
+    gap: 0.375rem 1.25rem;
+  }
+
+  .note-copy {
+    grid-area: copy;
+    overflow-wrap: anywhere;
+  }
+
+  .note-date {
+    grid-area: date;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .entry-description {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+
   .home-list h3 {
     margin: 0 0 0.375rem;
     font-size: 1.25rem;
     transition: color 0.15s ease;
   }
 
-  .home-list a:hover h3,
-  .home-list a:focus-visible h3 {
-    color: var(--accent);
+  .project-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 14rem);
+    align-items: center;
+    gap: 1rem;
   }
 
-  .entry-meta {
+  .project-copy {
+    overflow-wrap: anywhere;
+  }
+
+  .project-media {
+    aspect-ratio: 16 / 9;
+  }
+
+  .project-media:not(:has(img)) {
+    display: grid;
+    place-items: center;
+    border: 1px dashed color-mix(in srgb, var(--accent) 70%, var(--border));
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent-light) 30%, var(--bg));
+    color: var(--accent-text);
+    font-size: 1.375rem;
+  }
+
+  .project-media img {
     display: block;
-    margin-top: 0.5rem;
-    color: var(--muted);
-    font-size: 0.875rem;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .entry-link:hover h3,
+  .entry-link:focus-visible h3 {
+    color: var(--accent-text);
   }
 
   .project-tags {
     display: flex;
     flex-wrap: wrap;
     gap: 0.375rem;
+    margin-top: 0.5rem;
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .map-link,
     .section-link,
     .home-list h3 {
       transition: none;
@@ -221,6 +300,23 @@ const projects = [...new Set(PINNED_PROJECT_IDS)]
 
     .home-list li {
       padding-block: 1rem;
+    }
+
+    .note-entry {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "copy" "date";
+    }
+
+    .project-entry {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .project-media {
+      width: min(100%, 14rem);
+    }
+
+    #topic-map {
+      scroll-margin-top: 8.5rem;
     }
   }
 </style>
