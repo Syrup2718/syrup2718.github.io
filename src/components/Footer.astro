@@ -6,19 +6,21 @@ const startDate = '2026-07-22T00:00:00+08:00';
 ---
 
 <footer data-start-date={startDate} data-goatcounter={GOATCOUNTER_CODE} data-goatcounter-start={GOATCOUNTER_START}>
-  <p>&copy; {today.getFullYear()} 糖漿の小窩</p>
-
   <p class="uptime">
-    已經降臨到這世上
-    <span id="days">0</span>天
-    <span id="hours">00</span>小時
-    <span id="minutes">00</span>分
-    <span id="seconds">00</span>秒啦！
+    <span class="uptime-label">已經降臨到這世上</span>
+    <span class="uptime-value">
+      <span class="time-unit"><span id="days">0</span>天</span>
+      <span class="time-unit"><span id="hours">00</span>小時</span>
+      <span class="time-unit"><span id="minutes">00</span>分</span>
+      <span class="time-unit"><span id="seconds">00</span>秒啦！</span>
+    </span>
   </p>
 
   <p class="visitors" data-visitors hidden>
     有 <span data-visitors-count></span> 個人偷偷來過這裡
   </p>
+
+  <p class="copyright">&copy; {today.getFullYear()} 糖漿の小窩</p>
 </footer>
 
 <script>
@@ -96,17 +98,53 @@ const startDate = '2026-07-22T00:00:00+08:00';
     color: var(--muted);
     font-size: 0.875rem;
     background: var(--bg);
+    line-height: 1.8;
+  }
+
+  footer p {
+    margin: 0;
   }
 
   .uptime {
-    margin-top: 0.75rem;
-    font-size: 0.8125rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    column-gap: 0.625rem;
+    row-gap: 0.25rem;
+  }
+
+  .uptime-value {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: 0.5rem;
+    row-gap: 0.125rem;
+  }
+
+  .time-unit {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.125rem;
+    white-space: nowrap;
+  }
+
+  .time-unit > span {
+    display: inline-block;
+    min-width: 2ch;
     color: var(--accent-text);
+    font-size: 1rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  #days {
+    min-width: 3ch;
   }
 
   .visitors {
     margin-top: 0.5rem;
-    font-size: 0.8125rem;
   }
 
   .visitors span {
@@ -115,20 +153,18 @@ const startDate = '2026-07-22T00:00:00+08:00';
     font-variant-numeric: tabular-nums;
   }
 
-  .uptime span {
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
+  .copyright {
+    margin-top: 1.25rem;
+    font-size: 0.8125rem;
   }
 
   @media (max-width: 640px) {
     footer {
       padding: 2rem max(1rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-      font-size: 0.8125rem;
     }
 
-    .uptime,
-    .visitors {
-      font-size: 0.75rem;
+    .uptime-label {
+      flex-basis: 100%;
     }
   }
 </style>

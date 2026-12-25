@@ -2,6 +2,7 @@
 import Layout from '../layouts/BlogPost.astro';
 import Avatar from '../assets/avatar.jpg';
 import Timeline from '../components/Timeline.astro';
+import AwardList from '../components/AwardList.astro';
 
 interface ExperienceItem {
   date: string;
@@ -19,6 +20,18 @@ const experienceItems: ExperienceItem[] = [
   { date: '2025/12', title: '參與 2025 北科新世代青年城市論壇' },
   { date: '2025/07', title: '參與 2025 AIS3' },
   { date: '2025/05', title: '參與 2025 AIS3 Club' },
+];
+
+const awardItems = [
+  { id: '2026-smart-innovation', title: '2026 全國大專校院智慧創新暨跨域整合創作競賽 佳作' },
+  { id: '2025-tdk', title: '2025 第二十九屆TDK盃全國大專校院創思設計與製作競賽 自動組入選獎' },
+  { id: '2025-campus-design', title: '2025 友二屆 校園設計大賽 科技有瘋狂競賽 佳作' },
+  { id: '2024-tdk', title: '2024 第二十八屆TDK盃全國大專校院創思設計與製作競賽 遙控組入選獎' },
+  { id: '2023-digital-twin', title: '2023 第十屆海峽兩岸暨港澳大學生職業技能大賽「數位孿生應用開發」賽項 一等獎' },
+  { id: '2020-scratch', title: '2020 臺中市中小學資訊網路應用競賽 國中甲組scratch程式設計組 優等' },
+  { id: '2020-robot', title: '2020 全國智慧機器人菁英大賽雲科綠城盃 第三名' },
+  { id: '2019-braingo', title: '2019 BrainGo科技創新實作競賽 佳作' },
+  { id: '2018-scratch', title: '2018 臺中市中小學資訊網路應用競賽 國小甲組scratch程式設計組 優等' },
 ];
 
 const contactItems: ContactItem[] = [
@@ -64,7 +77,7 @@ const contactItems: ContactItem[] = [
 </div>
   <h2>自我介紹</h2>
   <p>
-    嗨嗨你們好吖，我是糖漿，目前就讀於臺北科技大學，現在已經是個19歲的老人家惹QWQ。這裡是我在網路世界搭建的小窩，主要會記錄一些生活碎片、技術筆記、個人專題，還有偶爾突然冒出來的心得感想。雖然內容可能有點雜亂，但也算是我一路學習與成長留下來的足跡，歡迎你們來探險探險～
+    嗨嗨你們好吖，我是糖漿，目前就讀於臺北科技大學，現在已經是個20歲的老人家惹QWQ。這裡是我在網路世界搭建的小窩，主要會記錄一些生活碎片、技術筆記、個人專題，還有偶爾突然冒出來的心得感想。雖然內容可能有點雜亂，但也算是我一路學習與成長留下來的足跡，歡迎你們來探險探險～
   </p>
   <p>
     我的興趣範圍非常廣，人工智慧、機器人、資訊安全，這些都是我有興趣ㄉ。平常喜歡研究一些新技術，也很享受把腦袋裡天馬行空的想法，一點一點做成真正可以運作的東西。雖然製作過程中經常遇到各種 Bug，有時候修好一個問題，又會冒出三個新的問題，但看到作品成功動起來的那一刻，還是會覺得超級有成就感！
@@ -79,7 +92,7 @@ const contactItems: ContactItem[] = [
     至於未來的夢想，我希望有一天可以環遊世界，親眼看看不同國家的風景、文化與生活方式，認識更多有趣的人，也留下只屬於自己的故事。希望未來回頭看的時候，可以對自己說：「雖然一路上跌跌撞撞，但至少有努力去做真正想做的事情，沒有留下太多遺憾。」
   </p>
   <p> 
-    總之，這裡就是一隻野生糖漿的生活與技術紀錄。如果你剛好也喜歡人工智慧、機器人、資訊安全，或只是路過這小小的窩，都很歡迎留下來看看。希望我的文章能帶給你一點幫助、一點靈感，或至少讓你看得開心～
+    總之，這裡就是一隻糖漿的生活與紀錄。如果你剛好也喜歡人工智慧、機器人、資訊安全，或只是路過這小小的窩，都很歡迎留下來看看。希望我的文章能帶給你一點點幫助或是一點點靈感～
   </p>
 
   <h2>活動研習</h2>
@@ -91,17 +104,7 @@ const contactItems: ContactItem[] = [
   </ul>
 
   <h2>競賽成果</h2>
-  <ul class="experience-list">
-    <li>2026 全國大專校院智慧創新暨跨域整合創作競賽 佳作</li>
-    <li>2025 第二十九屆TDK盃全國大專校院創思設計與製作競賽 自動組入選獎</li>
-    <li>2025 友二屆 校園設計大賽 科技有瘋狂競賽 佳作</li>
-    <li>2024 第二十八屆TDK盃全國大專校院創思設計與製作競賽 遙控組入選獎</li>
-    <li>2023 第十屆海峽兩岸暨港澳大學生職業技能大賽「數位孿生應用開發」賽項 一等獎</li>
-    <li>2020 臺中市中小學資訊網路應用競賽 國中甲組scratch程式設計組 優等</li>
-    <li>2020 全國智慧機器人菁英大賽雲科綠城盃 第三名</li>
-    <li>2019 BrainGo科技創新實作競賽 佳作</li>
-    <li>2018 臺中市中小學資訊網路應用競賽 國小甲組scratch程式設計組 優等</li>
-  </ul>
+  <AwardList items={awardItems} />
 
   <h2>講師助教</h2>
   <ul class="experience-list">
@@ -132,12 +135,14 @@ const contactItems: ContactItem[] = [
       <ul class="skill-list" role="list">
         <li><i class="fa-brands fa-python" aria-hidden="true" />Python</li>
         <li><i class="fa-solid fa-code" aria-hidden="true" />C / C++</li>
+        <li><i class="fa-solid fa-diagram-project" aria-hidden="true" />Ladder Logic</li>
       </ul>
     </section>
     <section>
-      <h3>系統環境</h3>
+      <h3>系統與開發工具</h3>
       <ul class="skill-list" role="list">
         <li><i class="fa-brands fa-linux" aria-hidden="true" />Linux</li>
+        <li><i class="fa-brands fa-git-alt" aria-hidden="true" />Git</li>
       </ul>
     </section>
     <section>
@@ -145,6 +150,7 @@ const contactItems: ContactItem[] = [
       <ul class="skill-list" role="list">
         <li><i class="fa-solid fa-wave-square" aria-hidden="true" />LabVIEW</li>
         <li><i class="fa-solid fa-cube" aria-hidden="true" />SolidWorks</li>
+        <li><i class="fa-solid fa-display" aria-hidden="true" />HMINavi</li>
       </ul>
     </section>
   </div>

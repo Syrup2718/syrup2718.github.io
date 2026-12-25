@@ -133,6 +133,18 @@ sample: false              # 正式藏書請維持 false
 
 開發期間新增文章或介面文案後，可執行 `npm run font:subset` 更新本機字型。
 
+### 瀏覽計數與分享預覽
+
+- 筆記列表的瀏覽計數會在項目接近畫面時載入，同時最多兩個請求。成功結果與 404（視為 0）會在目前分頁快取五分鐘；其他 HTTP 錯誤、逾時或資料異常保持空白，不寫入快取。瀏覽器停用儲存時仍可使用。
+- `BaseHead.astro` 會依原圖比例產生最大 1200 × 630 的 JPEG 分享圖，供 Open Graph 與 Twitter 共用，不直接引用原始大圖。
+- RSS Feed 依發布日期由新到舊排序。
+
+計數邏輯的測試使用 Node.js 內建測試工具，無須額外安裝套件：
+
+```powershell
+node --experimental-strip-types --test tests/viewCounts.test.mjs
+```
+
 ## 🎨 設計系統
 
 ```css

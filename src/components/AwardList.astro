@@ -1,0 +1,204 @@
+---
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+  items: { id: string; title: string }[];
+}
+
+const { items } = Astro.props;
+const images = import.meta.glob<{ default: ImageMetadata }>(
+  '../assets/awards/*.{jpg,jpeg,png,webp}', { eager: true },
+);
+const awards = await Promise.all(items.map(async (item) => {
+  const image = Object.entries(images).find(([path]) =>
+    path.split('/').pop()?.replace(/\.[^.]+$/, '') === item.id,
+  )?.[1].default;
+  const thumbnail = image && await getImage({ src: image, width: Math.min(640, image.width), format: 'webp' });
+  const full = image && await getImage({ src: image, width: Math.min(2000, image.width), format: 'webp' });
+  return { ...item, image, thumbnail, full, demo: import.meta.env.DEV && !image };
+}));
+---
+
+<award-list>
+  <ul class="awards">
+    {awards.map((award) => (
+      <li>
+        {award.image || award.demo ? (
+          <>
+            <button type="button" class="award-trigger" data-award-trigger aria-haspopup="dialog">
+              <span>{award.title}</span>
+              <span class="visually-hidden">{award.demo ? '（預覽示意）' : '，查看獎狀'}</span>
+            </button>
+            <template data-award-content data-title={award.title}>
+              {award.thumbnail && award.full ? (
+                <img src={award.thumbnail.src} data-full-src={award.full.src}
+                  width={award.thumbnail.attributes.width} height={award.thumbnail.attributes.height}
+                  alt={`${award.title}的獎狀`} decoding="async" />
+              ) : (
+                <div class="award-placeholder">
+                  <i class="fa-regular fa-image" aria-hidden="true" />
+                  <strong>獎狀被我吃掉啦！</strong>
+                  <span class="award-emoticon" aria-hidden="true">૮◍⁰ᯅ⁰◍ა</span>
+                </div>
+              )}
+            </template>
+          </>
+        ) : award.title}
+      </li>
+    ))}
+  </ul>
+
+  <div class="award-preview" popover="manual" aria-label="獎狀預覽">
+    <button type="button" class="preview-open" aria-label="開啟獎狀大圖">
+      <span data-preview-content></span>
+      <span class="preview-hint">點擊查看大圖</span>
+    </button>
+  </div>
+
+  <dialog class="award-dialog" aria-labelledby="award-dialog-title">
+    <div class="dialog-header">
+      <h2 id="award-dialog-title"></h2>
+      <button type="button" class="dialog-close" aria-label="關閉獎狀" autofocus>
+        <i class="fa-solid fa-xmark" aria-hidden="true" />
+      </button>
+    </div>
+    <div class="dialog-content" data-dialog-content></div>
+    <p class="image-error" role="status" hidden>獎狀圖片暫時無法載入，請關閉後再試一次。</p>
+  </dialog>
+</award-list>
+
+<script>
+  class AwardList extends HTMLElement {
+    connectedCallback() {
+      const preview = this.querySelector<HTMLElement>('.award-preview')!;
+      const previewContent = this.querySelector<HTMLElement>('[data-preview-content]')!;
+      const dialog = this.querySelector<HTMLDialogElement>('dialog')!;
+      const dialogContent = this.querySelector<HTMLElement>('[data-dialog-content]')!;
+      const title = this.querySelector<HTMLElement>('#award-dialog-title')!;
+      const error = this.querySelector<HTMLElement>('.image-error')!;
+      const canHover = window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 768px)');
+      let active: HTMLButtonElement | undefined;
+      let closeTimer: number | undefined;
+      let previousOverflow = '';
+
+      const hidePreview = () => {
+        window.clearTimeout(closeTimer);
+        if (preview.matches(':popover-open')) preview.hidePopover();
+      };
+      const scheduleHide = () => {
+        closeTimer = window.setTimeout(hidePreview, 160);
+      };
+      const contentFor = (button: HTMLButtonElement) =>
+        button.nextElementSibling as HTMLTemplateElement;
+
+      const showPreview = (button: HTMLButtonElement) => {
+        window.clearTimeout(closeTimer);
+        if (!canHover.matches || dialog.open) return;
+        active = button;
+        previewContent.replaceChildren(contentFor(button).content.cloneNode(true));
+        preview.showPopover();
+        const rect = button.getBoundingClientRect();
+        const width = preview.offsetWidth;
+        const height = preview.offsetHeight;
+        const gap = 12;
+        // Prefer the right side; otherwise place it below or above the row.
+        const beside = rect.right + gap + width <= window.innerWidth - gap;
+        const left = beside ? rect.right + gap : Math.max(gap, Math.min(rect.left, window.innerWidth - width - gap));
+        const top = beside ? rect.top : rect.bottom + gap + height <= window.innerHeight - gap
+          ? rect.bottom + gap : rect.top - height - gap;
+        preview.style.left = `${left}px`;
+        preview.style.top = `${Math.max(gap, Math.min(top, window.innerHeight - height - gap))}px`;
+      };
+
+      const openDialog = (button: HTMLButtonElement) => {
+        active = button;
+        hidePreview();
+        const template = contentFor(button);
+        title.textContent = template.dataset.title ?? '獎狀';
+        dialogContent.replaceChildren(template.content.cloneNode(true));
+        error.hidden = true;
+        const image = dialogContent.querySelector('img');
+        if (image) {
+          image.addEventListener('error', () => { image.hidden = true; error.hidden = false; }, { once: true });
+          image.src = image.dataset.fullSrc!;
+        }
+        previousOverflow = document.documentElement.style.overflow;
+        document.documentElement.style.overflow = 'hidden';
+        dialog.showModal();
+      };
+
+      this.querySelectorAll<HTMLButtonElement>('[data-award-trigger]').forEach((button) => {
+        button.addEventListener('pointerenter', () => showPreview(button));
+        button.addEventListener('pointerleave', scheduleHide);
+        button.addEventListener('focus', () => showPreview(button));
+        button.addEventListener('blur', scheduleHide);
+        button.addEventListener('click', () => openDialog(button));
+      });
+      preview.addEventListener('pointerenter', () => window.clearTimeout(closeTimer));
+      preview.addEventListener('pointerleave', scheduleHide);
+      preview.addEventListener('focusin', () => window.clearTimeout(closeTimer));
+      preview.addEventListener('focusout', scheduleHide);
+      preview.querySelector('button')!.addEventListener('click', () => { if (active) openDialog(active); });
+      previewContent.addEventListener('error', (event) => {
+        if (event.target instanceof HTMLImageElement) {
+          previewContent.textContent = '預覽暫時無法載入，點擊查看大圖。';
+        }
+      }, true);
+      dialog.querySelector('button')!.addEventListener('click', () => dialog.close());
+      dialog.addEventListener('click', (event) => {
+        const rect = dialog.getBoundingClientRect();
+        if (event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) dialog.close();
+      });
+      dialog.addEventListener('close', () => {
+        document.documentElement.style.overflow = previousOverflow;
+        active?.focus({ preventScroll: true });
+        hidePreview();
+      });
+      const controller = new AbortController();
+      this.addEventListener('award-disconnect', () => { controller.abort(); hidePreview(); }, { once: true });
+      window.addEventListener('scroll', hidePreview, { capture: true, passive: true, signal: controller.signal });
+      window.addEventListener('resize', hidePreview, { signal: controller.signal });
+      document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hidePreview(); }, { signal: controller.signal });
+    }
+
+    disconnectedCallback() { this.dispatchEvent(new Event('award-disconnect')); }
+  }
+  if (!customElements.get('award-list')) customElements.define('award-list', AwardList);
+</script>
+
+<style>
+  award-list { display: block; }
+  .awards { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; }
+  .awards li { position: relative; padding-left: 1.25rem; margin-bottom: 0.5rem; font-size: 1rem; line-height: 1.6; }
+  .awards li::before { content: ''; position: absolute; left: 0; top: 0.6em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .awards li:last-child { margin-bottom: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
+  .award-trigger { display: inline; border: 0; padding: 0; background: transparent; text-align: left; line-height: inherit; }
+  .award-trigger:hover { color: var(--accent-text); }
+  .award-preview { position: fixed; inset: auto; width: 300px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); margin: 0; padding: 0.75rem; overflow: auto; border: 1px solid var(--border); border-radius: 4px; color: var(--fg); background: var(--bg); }
+  .award-preview:popover-open { animation: preview-in 120ms ease-out; }
+  .preview-open { display: block; width: 100%; border: 0; padding: 0; background: transparent; }
+  [data-preview-content] { display: block; }
+  .award-preview img { display: block; width: 100%; height: 220px; object-fit: contain; }
+  .preview-hint { display: block; margin-top: 0.5rem; color: var(--muted); font-size: 0.8rem; text-align: center; }
+  .award-placeholder { display: flex; min-height: 220px; padding: 1.5rem; box-sizing: border-box; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; background: var(--accent-light); color: var(--accent-text); text-align: center; }
+  .award-placeholder > i { font-size: 1.5rem; }
+  .award-emoticon { margin-top: -0.5rem; font-family: system-ui, sans-serif; font-size: 1rem; line-height: 1.4; white-space: nowrap; }
+  .award-placeholder strong { font-size: 1rem; font-weight: 500; }
+  .award-dialog { box-sizing: border-box; width: min(1000px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.25rem; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--fg); overflow: auto; }
+  .award-dialog::backdrop { background: rgb(45 42 38 / 65%); }
+  .dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+  .dialog-header h2 { margin: 0; font-size: 1rem; font-weight: 500; line-height: 1.6; }
+  .dialog-close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -0.5rem; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); }
+  .dialog-close:hover { color: var(--accent-text); background: var(--accent-light); }
+  .dialog-content img { display: block; width: 100%; height: auto; max-height: calc(100dvh - 10rem); object-fit: contain; }
+  .dialog-content img[hidden] { display: none; }
+  .dialog-content .award-placeholder { min-height: min(55dvh, 500px); }
+  .image-error { color: var(--muted); font-size: 0.9rem; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @keyframes preview-in { from { opacity: 0; } to { opacity: 1; } }
+  @media (max-width: 767px) { .award-dialog { padding: 1rem; } .award-trigger { min-height: 44px; } }
+  @media (prefers-reduced-motion: reduce) { .award-preview:popover-open { animation: none; } }
+</style>
