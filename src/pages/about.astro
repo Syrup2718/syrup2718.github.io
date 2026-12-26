@@ -34,6 +34,14 @@ const awardItems = [
   { id: '2018-scratch', title: '2018 臺中市中小學資訊網路應用競賽 國小甲組scratch程式設計組 優等' },
 ];
 
+const certificateItems = [
+  { id: 'pneumatics-class-c', title: '氣壓丙級技術士' },
+  { id: 'solidworks-cswp', title: 'SOLIDWORKS CAD Design Professional (CSWP)' },
+  { id: 'ipas-cybersecurity', title: 'IPAS 資安工程師 初級' },
+  { id: 'go-4dan', title: '圍棋 四段' },
+  { id: 'go-referee-class-c', title: '圍棋裁判 丙級' },
+];
+
 const contactItems: ContactItem[] = [
   { name: 'GitHub', icon: 'fa-brands fa-github', url: 'https://github.com/syrup2718' },
   { name: 'Email', icon: 'fa-solid fa-envelope', url: 'mailto:syrup2718@gmail.com' },
@@ -104,7 +112,7 @@ const contactItems: ContactItem[] = [
   </ul>
 
   <h2>競賽成果</h2>
-  <AwardList items={awardItems} />
+  <AwardList id="competition-awards" items={awardItems} />
 
   <h2>講師助教</h2>
   <ul class="experience-list">
@@ -120,13 +128,7 @@ const contactItems: ContactItem[] = [
   </ul>
 
   <h2>證照證書</h2>
-  <ul class="experience-list">
-    <li>氣壓丙級技術士</li>
-    <li>SOLIDWORKS CAD Design Professional (CSWP)</li>
-    <li>IPAS 資安工程師 初級</li>
-    <li>圍棋 四段</li>
-    <li>圍棋裁判 丙級</li>
-  </ul>
+  <AwardList id="certificates" items={certificateItems} category="certificates" />
 
   <h2>技能工具</h2>
   <div class="skill-groups">

@@ -5,10 +5,12 @@ import Header from '../../components/Header.astro';
 import { getCollection } from 'astro:content';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
 import { countWords } from '../../utils/wordCount';
+import { collectPostTags, normalizeSearchText } from '../../utils/postSearch';
 
 const posts = (await getCollection('blog')).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
 );
+const tags = collectPostTags(posts.map((post) => post.data));
 ---
 
 <!doctype html>
@@ -18,58 +20,192 @@ const posts = (await getCollection('blog')).sort(
   </head>
   <body>
     <Header />
-    <main>
-      <header style="margin-bottom: 2.5rem;">
+    <main class="blog-main">
+      <header style="margin-bottom: 1.75rem;">
         <h1 style="font-size: clamp(2rem, 5vw, 2.75rem); margin-bottom: 0.5rem; font-weight: 500;">
           部落格
         </h1>
-        <p style="color: var(--muted); font-size: 1rem;">
-          共 {posts.length} 篇文章
-        </p>
       </header>
 
-      <ul style="list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--border);">
-        {posts.map((post) => (
-          <li style="padding: 1.75rem 0; border-bottom: 1px solid var(--border);">
-            <a href={`/blog/${post.id}/`} style="display: block; text-decoration: none; color: inherit;">
-              <time style="display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: 0.5rem;">
-                {post.data.pubDate.toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' })}
-              </time>
-              {post.data.tags && post.data.tags.length > 0 && (
-                <div style="display: flex; flex-wrap: wrap; gap: 0.375rem; margin-bottom: 0.5rem;">
-                  {post.data.tags.map((tag) => (
-                    <span style="font-size: 0.75rem; padding: 0.2rem 0.5rem; background: var(--accent-light); color: var(--accent-text); border-radius: 4px; font-weight: 500;">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <h2 style="margin: 0 0 0.625rem; font-size: 1.375rem; font-weight: 500; line-height: 1.3; transition: color 0.2s ease;">
-                {post.data.title}
-              </h2>
-              <p style="margin: 0; color: var(--muted); font-size: 1rem; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
-                {post.data.description}
-              </p>
-              <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0.5rem 0 0; font-size: 0.8125rem; color: var(--muted);">
-                <span data-views-path={`/blog/${post.id}/`}></span>
-                <span>{countWords(post.body).toLocaleString('zh-TW')} 字</span>
+      <div class="blog-layout">
+        {posts.length > 0 && (
+          <section class="post-filters" data-post-filters aria-label="筆記搜尋與篩選" hidden>
+            <form role="search" aria-label="搜尋筆記">
+              <label class="filter-label" for="post-search">搜尋筆記</label>
+              <div class="search-field">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true" />
+                <input id="post-search" type="search" name="q"
+                  placeholder="標題、摘要或標籤……" autocomplete="off"
+                  aria-controls="blog-posts" />
               </div>
-            </a>
-          </li>
-        ))}
-      </ul>
+            </form>
+            <fieldset class="tag-filter">
+              <legend class="filter-label">標籤篩選（可多選）</legend>
+              <div class="tag-options">
+                <button type="button" class="filter-tag" data-filter-tag="" aria-pressed="true"
+                  aria-label={`全部筆記，${posts.length} 篇`} aria-controls="blog-posts">
+                  全部 <span class="tag-count" aria-hidden="true">{posts.length}</span>
+                </button>
+                {tags.map((tag) => (
+                  <button type="button" class="filter-tag" data-filter-tag={tag.key} aria-pressed="false"
+                    aria-label={`${tag.label}，${tag.count} 篇筆記`} aria-controls="blog-posts">
+                    {tag.label} <span class="tag-count" aria-hidden="true">{tag.count}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          </section>
+        )}
 
-      {posts.length === 0 && (
-        <p style="text-align: center; color: var(--muted); padding: 3rem 0;">
-          還沒有文章喔
-        </p>
-      )}
+        <div class="blog-results">
+          <div class="results-bar">
+            <p id="post-results-status" role="status" aria-live="polite" aria-atomic="true">共 {posts.length} 篇文章</p>
+            <button type="button" class="clear-filters" data-clear-filters hidden disabled>清除篩選</button>
+          </div>
+
+          <ul id="blog-posts" class="post-list">
+            {posts.map((post) => (
+              <li data-post data-search={normalizeSearchText([post.data.title, post.data.description, ...post.data.tags].join(' '))}
+                data-tags={JSON.stringify(post.data.tags.map(normalizeSearchText))}
+                style="padding: 1.75rem 0; border-bottom: 1px solid var(--border);">
+                <a href={`/blog/${post.id}/`} style="display: block; text-decoration: none; color: inherit;">
+                  <time style="display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: 0.5rem;">
+                    {post.data.pubDate.toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' })}
+                  </time>
+                  {post.data.tags && post.data.tags.length > 0 && (
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.375rem; margin-bottom: 0.5rem;">
+                      {post.data.tags.map((tag) => (
+                        <span style="font-size: 0.75rem; padding: 0.2rem 0.5rem; background: var(--accent-light); color: var(--accent-text); border-radius: 4px; font-weight: 500;">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <h2 style="margin: 0 0 0.625rem; font-size: 1.375rem; font-weight: 500; line-height: 1.3; transition: color 0.2s ease;">
+                    {post.data.title}
+                  </h2>
+                  <p style="margin: 0; color: var(--muted); font-size: 1rem; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
+                    {post.data.description}
+                  </p>
+                  <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0.5rem 0 0; font-size: 0.8125rem; color: var(--muted);">
+                    <span data-views-path={`/blog/${post.id}/`}></span>
+                    <span>{countWords(post.body).toLocaleString('zh-TW')} 字</span>
+                  </div>
+                </a>
+              </li>
+            ))}
+          </ul>
+
+          <div class="no-results" data-no-results hidden>
+            <p>沒有找到符合的筆記。</p>
+            <p>試試其他關鍵字，或清除篩選再看看。</p>
+          </div>
+
+          {posts.length === 0 && (
+            <p style="text-align: center; color: var(--muted); padding: 3rem 0;">
+              還沒有文章喔
+            </p>
+          )}
+        </div>
+      </div>
     </main>
     <Footer />
 
     <script>
       import { GOATCOUNTER_CODE, GOATCOUNTER_START } from '../../consts';
       import { createViewCountLoader } from '../../utils/viewCounts';
+      import { matchesPost, normalizeSearchText } from '../../utils/postSearch';
+
+      const controls = document.querySelector<HTMLElement>('[data-post-filters]');
+      const input = document.querySelector<HTMLInputElement>('#post-search');
+      const list = document.querySelector<HTMLElement>('#blog-posts');
+      const status = document.querySelector<HTMLElement>('#post-results-status');
+      const clear = document.querySelector<HTMLButtonElement>('[data-clear-filters]');
+      const noResults = document.querySelector<HTMLElement>('[data-no-results]');
+      const tagButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-filter-tag]')];
+      const knownTags = new Set(tagButtons.map((button) => button.dataset.filterTag ?? '').filter(Boolean));
+      const items = [...document.querySelectorAll<HTMLElement>('[data-post]')].map((element) => ({
+        element,
+        searchText: element.dataset.search ?? '',
+        tags: JSON.parse(element.dataset.tags ?? '[]') as string[],
+      }));
+      const selectedTags = new Set<string>();
+
+      if (controls && input && list && status && clear && noResults) {
+        function applyFilters(updateURL = true) {
+          const query = input!.value;
+          const filtered = Boolean(normalizeSearchText(query) || selectedTags.size);
+          const tags = [...selectedTags];
+          let visible = 0;
+          for (const item of items) {
+            const matches = matchesPost(item, query, tags);
+            item.element.hidden = !matches;
+            if (matches) visible += 1;
+          }
+          for (const button of tagButtons) {
+            const tag = button.dataset.filterTag ?? '';
+            button.setAttribute('aria-pressed', String(tag ? selectedTags.has(tag) : selectedTags.size === 0));
+          }
+          list!.hidden = visible === 0;
+          noResults!.hidden = visible !== 0;
+          clear!.disabled = !filtered;
+          status!.textContent = filtered ? `找到 ${visible} 篇筆記（共 ${items.length} 篇）` : `共 ${items.length} 篇文章`;
+          if (updateURL) {
+            const url = new URL(window.location.href);
+            if (query.trim()) url.searchParams.set('q', query.trim());
+            else url.searchParams.delete('q');
+            url.searchParams.delete('tag');
+            for (const tag of [...selectedTags].sort()) url.searchParams.append('tag', tag);
+            if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
+          }
+        }
+
+        function readURL() {
+          const params = new URLSearchParams(window.location.search);
+          input!.value = params.get('q') ?? '';
+          selectedTags.clear();
+          for (const value of params.getAll('tag')) {
+            const tag = normalizeSearchText(value);
+            if (knownTags.has(tag)) selectedTags.add(tag);
+          }
+          applyFilters(false);
+        }
+
+        controls.querySelector('form')!.addEventListener('submit', (event) => {
+          event.preventDefault();
+          applyFilters();
+        });
+        input.addEventListener('input', (event) => {
+          if (!(event instanceof InputEvent) || !event.isComposing) applyFilters();
+        });
+        input.addEventListener('compositionend', () => applyFilters());
+        input.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && !event.isComposing) {
+            event.preventDefault();
+            input.value = '';
+            applyFilters();
+          }
+        });
+        for (const button of tagButtons) {
+          button.addEventListener('click', () => {
+            const next = button.dataset.filterTag ?? '';
+            if (!next) selectedTags.clear();
+            else if (selectedTags.has(next)) selectedTags.delete(next);
+            else selectedTags.add(next);
+            applyFilters();
+          });
+        }
+        clear.addEventListener('click', () => {
+          input.value = '';
+          selectedTags.clear();
+          applyFilters();
+          input.focus();
+        });
+        window.addEventListener('popstate', readURL);
+        readURL();
+        controls.hidden = false;
+        clear.hidden = false;
+      }
 
       if (GOATCOUNTER_CODE) {
         let storage: Storage | undefined;
@@ -110,3 +246,57 @@ const posts = (await getCollection('blog')).sort(
     </script>
   </body>
 </html>
+
+<style>
+  .blog-results { min-width: 0; }
+  .post-filters { margin-bottom: 1.25rem; }
+  .post-filters[hidden], [data-post][hidden], .post-list[hidden], .no-results[hidden], .clear-filters[hidden] { display: none; }
+  .filter-label { display: block; margin-bottom: 0.5rem; padding: 0; color: var(--muted); font-size: 0.875rem; }
+  .search-field { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.875rem; border: 1px solid var(--border); border-radius: 4px; }
+  .search-field:focus-within { border-color: var(--accent-text); outline: 1px solid var(--accent-text); }
+  .search-field i { flex: none; color: var(--muted); font-size: 0.875rem; }
+  .search-field input { width: 100%; min-width: 0; min-height: 32px; border: 0; padding: 0; background: transparent; color: var(--fg); font: inherit; font-size: 1rem; outline: none; }
+  .search-field input::placeholder { color: var(--muted); }
+  .tag-filter { min-width: 0; margin: 1.25rem 0 0; padding: 0; border: 0; }
+  .tag-options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  button { font: inherit; cursor: pointer; }
+  .filter-tag { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 44px; max-width: 100%; padding: 0.375rem 0.75rem; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--muted); font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; }
+  .filter-tag:hover { border-color: var(--accent); color: var(--accent-text); }
+  .filter-tag[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-light); color: var(--accent-text); }
+  .tag-count { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+  button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+  .results-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; margin-bottom: 0.75rem; }
+  .results-bar p { margin: 0; color: var(--muted); font-size: 0.875rem; }
+  .clear-filters { flex: none; min-height: 44px; padding: 0.375rem 0; border: 0; background: transparent; color: var(--accent-text); font-size: 0.875rem; }
+  .clear-filters:hover:not(:disabled) { color: var(--accent-hover); }
+  .clear-filters:disabled { color: var(--muted); cursor: default; }
+  .post-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--border); }
+  .no-results { padding: 2.5rem 0; border-top: 1px solid var(--border); text-align: center; }
+  .no-results p { margin: 0; font-size: 1rem; }
+  .no-results p + p { margin-top: 0.5rem; color: var(--muted); font-size: 0.875rem; }
+  @media (min-width: 1280px) {
+    .blog-layout:has(.post-filters:not([hidden])) {
+      display: grid;
+      grid-template-columns: 100% min(16rem, calc((100vw - 800px) / 2 - 2.5rem));
+      column-gap: 2rem;
+      align-items: start;
+    }
+    .post-filters {
+      grid-column: 2;
+      grid-row: 1;
+      position: sticky;
+      top: 7.5rem;
+      max-height: calc(100dvh - 9rem);
+      overflow-y: auto;
+      margin: -0.375rem;
+      padding: 0.375rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--accent) var(--bg);
+    }
+    .blog-results { grid-column: 1; grid-row: 1; }
+  }
+  @media (max-width: 640px) {
+    .tag-options { gap: 0.375rem; }
+    .filter-tag { padding-inline: 0.625rem; }
+  }
+</style>

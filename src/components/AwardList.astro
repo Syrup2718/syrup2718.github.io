@@ -3,68 +3,69 @@ import { getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 
 interface Props {
+  id: string;
   items: { id: string; title: string }[];
+  category?: 'awards' | 'certificates';
 }
 
-const { items } = Astro.props;
+const { id, items, category = 'awards' } = Astro.props;
+const label = category === 'certificates' ? '證照' : '獎狀';
+const dialogTitleId = `${id}-dialog-title`;
 const images = import.meta.glob<{ default: ImageMetadata }>(
-  '../assets/awards/*.{jpg,jpeg,png,webp}', { eager: true },
+  ['../assets/awards/*.{jpg,jpeg,png,webp}', '../assets/certificates/*.{jpg,jpeg,png,webp}'],
+  { eager: true },
 );
 const awards = await Promise.all(items.map(async (item) => {
   const image = Object.entries(images).find(([path]) =>
-    path.split('/').pop()?.replace(/\.[^.]+$/, '') === item.id,
+    path.startsWith(`../assets/${category}/`) && path.split('/').pop()?.replace(/\.[^.]+$/, '') === item.id,
   )?.[1].default;
   const thumbnail = image && await getImage({ src: image, width: Math.min(640, image.width), format: 'webp' });
   const full = image && await getImage({ src: image, width: Math.min(2000, image.width), format: 'webp' });
-  return { ...item, image, thumbnail, full, demo: import.meta.env.DEV && !image };
+  return { ...item, image, thumbnail, full };
 }));
 ---
 
-<award-list>
+<award-list id={id} data-document-label={label}>
   <ul class="awards">
     {awards.map((award) => (
       <li>
-        {award.image || award.demo ? (
-          <>
-            <button type="button" class="award-trigger" data-award-trigger aria-haspopup="dialog">
-              <span>{award.title}</span>
-              <span class="visually-hidden">{award.demo ? '（預覽示意）' : '，查看獎狀'}</span>
-            </button>
-            <template data-award-content data-title={award.title}>
-              {award.thumbnail && award.full ? (
-                <img src={award.thumbnail.src} data-full-src={award.full.src}
-                  width={award.thumbnail.attributes.width} height={award.thumbnail.attributes.height}
-                  alt={`${award.title}的獎狀`} decoding="async" />
-              ) : (
-                <div class="award-placeholder">
-                  <i class="fa-regular fa-image" aria-hidden="true" />
-                  <strong>獎狀被我吃掉啦！</strong>
-                  <span class="award-emoticon" aria-hidden="true">૮◍⁰ᯅ⁰◍ა</span>
-                </div>
-              )}
-            </template>
-          </>
-        ) : award.title}
+        <button type="button" class="award-trigger" data-award-trigger aria-haspopup="dialog">
+          <span>{award.title}</span>
+          <span class="visually-hidden">{award.image ? `，查看${label}` : `，${label}照片暫缺`}</span>
+        </button>
+        <template data-award-content data-title={award.title}>
+          {award.thumbnail && award.full ? (
+            <img src={award.thumbnail.src} data-full-src={award.full.src}
+              width={award.thumbnail.attributes.width} height={award.thumbnail.attributes.height}
+              alt={`${award.title}的${label}`} decoding="async" />
+          ) : (
+            <div class="award-placeholder">
+              <i class="fa-regular fa-image" aria-hidden="true" />
+              <strong>{label}被我吃掉啦！</strong>
+              <span class="award-emoticon" aria-hidden="true">૮◍⁰ᯅ⁰◍ა</span>
+            </div>
+          )}
+        </template>
       </li>
     ))}
   </ul>
 
-  <div class="award-preview" popover="manual" aria-label="獎狀預覽">
-    <button type="button" class="preview-open" aria-label="開啟獎狀大圖">
+  <div class="award-preview" popover="manual" aria-label={`${label}預覽`}>
+    <button type="button" class="preview-open" aria-label={`開啟${label}大圖`}>
       <span data-preview-content></span>
       <span class="preview-hint">點擊查看大圖</span>
     </button>
   </div>
 
-  <dialog class="award-dialog" aria-labelledby="award-dialog-title">
+  <dialog class="award-dialog" aria-labelledby={dialogTitleId}>
     <div class="dialog-header">
-      <h2 id="award-dialog-title"></h2>
-      <button type="button" class="dialog-close" aria-label="關閉獎狀" autofocus>
+      <h2 id={dialogTitleId} data-dialog-title></h2>
+      <button type="button" class="dialog-close" aria-label={`關閉${label}`} autofocus>
         <i class="fa-solid fa-xmark" aria-hidden="true" />
       </button>
     </div>
     <div class="dialog-content" data-dialog-content></div>
-    <p class="image-error" role="status" hidden>獎狀圖片暫時無法載入，請關閉後再試一次。</p>
+    <p class="image-error" role="status" hidden>{label}圖片暫時無法載入，請關閉後再試一次。</p>
   </dialog>
 </award-list>
 
@@ -75,7 +76,7 @@ const awards = await Promise.all(items.map(async (item) => {
       const previewContent = this.querySelector<HTMLElement>('[data-preview-content]')!;
       const dialog = this.querySelector<HTMLDialogElement>('dialog')!;
       const dialogContent = this.querySelector<HTMLElement>('[data-dialog-content]')!;
-      const title = this.querySelector<HTMLElement>('#award-dialog-title')!;
+      const title = this.querySelector<HTMLElement>('[data-dialog-title]')!;
       const error = this.querySelector<HTMLElement>('.image-error')!;
       const canHover = window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 768px)');
       let active: HTMLButtonElement | undefined;
@@ -115,7 +116,7 @@ const awards = await Promise.all(items.map(async (item) => {
         active = button;
         hidePreview();
         const template = contentFor(button);
-        title.textContent = template.dataset.title ?? '獎狀';
+        title.textContent = template.dataset.title ?? this.dataset.documentLabel ?? '圖片';
         dialogContent.replaceChildren(template.content.cloneNode(true));
         error.hidden = true;
         const image = dialogContent.querySelector('img');
