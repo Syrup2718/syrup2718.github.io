@@ -39,21 +39,24 @@ const tags = collectPostTags(posts.map((post) => post.data));
                   aria-controls="blog-posts" />
               </div>
             </form>
-            <fieldset class="tag-filter">
-              <legend class="filter-label">標籤篩選（可多選）</legend>
-              <div class="tag-options">
-                <button type="button" class="filter-tag" data-filter-tag="" aria-pressed="true"
-                  aria-label={`全部筆記，${posts.length} 篇`} aria-controls="blog-posts">
-                  全部 <span class="tag-count" aria-hidden="true">{posts.length}</span>
-                </button>
-                {tags.map((tag) => (
-                  <button type="button" class="filter-tag" data-filter-tag={tag.key} aria-pressed="false"
-                    aria-label={`${tag.label}，${tag.count} 篇筆記`} aria-controls="blog-posts">
-                    {tag.label} <span class="tag-count" aria-hidden="true">{tag.count}</span>
+            <details class="tag-disclosure" data-tag-disclosure open>
+              <summary>標籤篩選 <span class="selected-tag-count" data-selected-tag-count hidden></span></summary>
+              <fieldset class="tag-filter">
+                <legend class="filter-label">標籤篩選（可多選）</legend>
+                <div class="tag-options">
+                  <button type="button" class="filter-tag" data-filter-tag="" aria-pressed="true"
+                    aria-label={`全部筆記，${posts.length} 篇`} aria-controls="blog-posts">
+                    全部 <span class="tag-count" aria-hidden="true">{posts.length}</span>
                   </button>
-                ))}
-              </div>
-            </fieldset>
+                  {tags.map((tag) => (
+                    <button type="button" class="filter-tag" data-filter-tag={tag.key} aria-pressed="false"
+                      aria-label={`${tag.label}，${tag.count} 篇筆記`} aria-controls="blog-posts">
+                      {tag.label} <span class="tag-count" aria-hidden="true">{tag.count}</span>
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            </details>
           </section>
         )}
 
@@ -122,6 +125,8 @@ const tags = collectPostTags(posts.map((post) => post.data));
       const status = document.querySelector<HTMLElement>('#post-results-status');
       const clear = document.querySelector<HTMLButtonElement>('[data-clear-filters]');
       const noResults = document.querySelector<HTMLElement>('[data-no-results]');
+      const tagDisclosure = document.querySelector<HTMLDetailsElement>('[data-tag-disclosure]');
+      const selectedTagCount = document.querySelector<HTMLElement>('[data-selected-tag-count]');
       const tagButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-filter-tag]')];
       const knownTags = new Set(tagButtons.map((button) => button.dataset.filterTag ?? '').filter(Boolean));
       const items = [...document.querySelectorAll<HTMLElement>('[data-post]')].map((element) => ({
@@ -130,6 +135,14 @@ const tags = collectPostTags(posts.map((post) => post.data));
         tags: JSON.parse(element.dataset.tags ?? '[]') as string[],
       }));
       const selectedTags = new Set<string>();
+
+      if (tagDisclosure) {
+        const compact = window.matchMedia('(max-width: 640px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape)');
+        tagDisclosure.open = !compact.matches;
+        compact.addEventListener('change', ({ matches }) => {
+          tagDisclosure.open = !matches;
+        });
+      }
 
       if (controls && input && list && status && clear && noResults) {
         function applyFilters(updateURL = true) {
@@ -145,6 +158,10 @@ const tags = collectPostTags(posts.map((post) => post.data));
           for (const button of tagButtons) {
             const tag = button.dataset.filterTag ?? '';
             button.setAttribute('aria-pressed', String(tag ? selectedTags.has(tag) : selectedTags.size === 0));
+          }
+          if (selectedTagCount) {
+            selectedTagCount.textContent = selectedTags.size ? `已選 ${selectedTags.size} 個` : '';
+            selectedTagCount.hidden = selectedTags.size === 0;
           }
           list!.hidden = visible === 0;
           noResults!.hidden = visible !== 0;
@@ -258,6 +275,7 @@ const tags = collectPostTags(posts.map((post) => post.data));
   .search-field input { width: 100%; min-width: 0; min-height: 32px; border: 0; padding: 0; background: transparent; color: var(--fg); font: inherit; font-size: 1rem; outline: none; }
   .search-field input::placeholder { color: var(--muted); }
   .tag-filter { min-width: 0; margin: 1.25rem 0 0; padding: 0; border: 0; }
+  .tag-disclosure summary { display: none; }
   .tag-options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   button { font: inherit; cursor: pointer; }
   .filter-tag { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 44px; max-width: 100%; padding: 0.375rem 0.75rem; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--muted); font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; }
@@ -295,6 +313,33 @@ const tags = collectPostTags(posts.map((post) => post.data));
     }
     .blog-results { grid-column: 1; grid-row: 1; }
   }
+  @media (max-width: 640px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) {
+    .tag-disclosure { margin-top: 0.75rem; }
+    .tag-disclosure summary {
+      display: list-item;
+      min-height: 44px;
+      padding: 0.5rem 0.875rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
+    .tag-disclosure summary:focus-visible {
+      outline: 2px solid var(--accent-text);
+      outline-offset: 3px;
+    }
+    .selected-tag-count { margin-inline-start: 0.5rem; color: var(--accent-text); }
+    .tag-filter { margin-top: 0.75rem; }
+    .tag-filter legend {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
   @media (max-width: 640px) {
     .tag-options { gap: 0.375rem; }
     .filter-tag { padding-inline: 0.625rem; }

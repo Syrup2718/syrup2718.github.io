@@ -3,7 +3,7 @@ import { SITE_TITLE } from '../consts';
 import HeaderLink from './HeaderLink.astro';
 ---
 
-<header>
+<header data-site-header>
   <nav>
     <a href="/" class="site-title">
       <img src="/favicon-96.png" alt="" class="site-logo" width="24" height="24" />
@@ -17,6 +17,21 @@ import HeaderLink from './HeaderLink.astro';
     </div>
   </nav>
 </header>
+
+<script>
+  const header = document.querySelector<HTMLElement>('[data-site-header]');
+  if (header) {
+    document.addEventListener('focusin', ({ target }) => {
+      if (!(target instanceof Element) || header.contains(target) || target.closest('dialog[open], [popover]')) return;
+
+      requestAnimationFrame(() => {
+        if (document.activeElement !== target || !target.matches(':focus-visible')) return;
+        const clearance = target.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
+        if (clearance < 8) window.scrollBy({ top: clearance - 8, behavior: 'instant' });
+      });
+    });
+  }
+</script>
 
 <style>
   header {

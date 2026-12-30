@@ -6,14 +6,16 @@ type Props = HTMLAttributes<'a'> & {
 };
 
 const { href, class: className, icon, ...props } = Astro.props;
-const pathname = Astro.url.pathname.replace(import.meta.env.BASE_URL, '');
-const subpath = pathname.match(/[^\/]+/g);
-const isActive = href === pathname || href === '/' + (subpath?.[0] || '');
+const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const destination = href === '/' ? href : href?.replace(/\/+$/, '');
+const isPage = destination === pathname;
+const isSection = destination && destination !== '/' && pathname.startsWith(`${destination}/`);
 ---
 
-<a href={href} class:list={[className, { active: isActive }]} {...props}>
+<a href={href} class:list={[className, { active: isPage || isSection }]} {...props}
+  aria-current={isPage ? 'page' : isSection ? 'location' : undefined}>
   {icon && <i class={icon} aria-hidden="true" />}
-  <slot />
+  <span><slot /></span>
 </a>
 
 <style>
@@ -27,5 +29,10 @@ const isActive = href === pathname || href === '/' + (subpath?.[0] || '');
     font-size: 0.9em;
     line-height: 1;
     flex-shrink: 0;
+  }
+
+  a[aria-current] span {
+    text-decoration: underline 2px var(--accent-text);
+    text-underline-offset: 0.3em;
   }
 </style>

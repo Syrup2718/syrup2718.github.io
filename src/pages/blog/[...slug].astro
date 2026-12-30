@@ -16,5 +16,6 @@ const { Content, headings } = await render(post);
 ---
 
 <BlogPost {...post.data} headings={headings} readingLayout>
+	<a slot="list-link" class="list-back-link" href="/blog/"><span aria-hidden="true">←</span> 所有筆記</a>
 	<Content />
 </BlogPost>

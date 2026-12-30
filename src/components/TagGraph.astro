@@ -1,12 +1,13 @@
 ---
 import { getCollection } from 'astro:content';
 
-interface RawNode {
+interface ContentNode {
   id: string;
-  type: 'tag' | 'blog' | 'project';
+  type: 'blog' | 'project';
   label: string;
-  url?: string;
+  url: string;
 }
+type RawNode = ContentNode | { id: string; type: 'tag'; label: string };
 interface RawEdge {
   source: string;
   target: string;
@@ -15,24 +16,45 @@ interface RawEdge {
 const posts = await getCollection('blog');
 const projects = await getCollection('projects');
 
-const tagContent = new Map<string, { label: string; items: { type: 'blog' | 'project'; id: string }[] }>();
+const tagContent = new Map<string, { label: string; items: ContentNode[] }>();
+const contentNodes: ContentNode[] = [];
 
-function collect(tags: string[] | undefined, id: string, type: 'blog' | 'project') {
-  if (!tags || tags.length === 0) return;
-  for (const raw of tags) {
-    const key = raw.trim().toLowerCase();
-    if (!key) continue;
+function collect(tags: string[], item: ContentNode) {
+  const labels = new Map<string, string>();
+  for (const tag of tags) {
+    const label = tag.trim();
+    const key = label.toLowerCase();
+    if (key && !labels.has(key)) labels.set(key, label);
+  }
+  if (!labels.size) return;
+
+  contentNodes.push(item);
+  for (const [key, label] of labels) {
     let entry = tagContent.get(key);
     if (!entry) {
-      entry = { label: raw.trim(), items: [] };
+      entry = { label, items: [] };
       tagContent.set(key, entry);
     }
-    entry.items.push({ type, id });
+    entry.items.push(item);
   }
 }
 
-for (const p of posts) collect(p.data.tags, p.id, 'blog');
-for (const p of projects) collect(p.data.tags, p.id, 'project');
+for (const post of posts) {
+  collect(post.data.tags, {
+    id: `blog:${post.id}`,
+    type: 'blog',
+    label: post.data.title,
+    url: `/blog/${post.id}/`,
+  });
+}
+for (const project of projects) {
+  collect(project.data.tags, {
+    id: `project:${project.id}`,
+    type: 'project',
+    label: project.data.title,
+    url: `/projects/${project.id}/`,
+  });
+}
 
 const rawNodes: RawNode[] = [];
 const rawEdges: RawEdge[] = [];
@@ -40,29 +62,63 @@ const rawEdges: RawEdge[] = [];
 for (const [key, entry] of tagContent) {
   rawNodes.push({ id: `tag:${key}`, type: 'tag', label: entry.label });
   for (const item of entry.items) {
-    rawEdges.push({ source: `tag:${key}`, target: `${item.type}:${item.id}` });
+    rawEdges.push({ source: `tag:${key}`, target: item.id });
   }
 }
 
-const seen = new Set<string>();
-for (const p of posts) {
-  if (!p.data.tags || p.data.tags.length === 0) continue;
-  const id = `blog:${p.id}`;
-  if (seen.has(id)) continue;
-  seen.add(id);
-  rawNodes.push({ id, type: 'blog', label: p.data.title, url: `/blog/${p.id}/` });
-}
-for (const p of projects) {
-  if (!p.data.tags || p.data.tags.length === 0) continue;
-  const id = `project:${p.id}`;
-  if (seen.has(id)) continue;
-  seen.add(id);
-  rawNodes.push({ id, type: 'project', label: p.data.title, url: `/projects/${p.id}/` });
-}
-
-const graphSummary = `${tagContent.size} 個標籤 · ${seen.size} 篇內容`;
-const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
+const graphSummary = `${tagContent.size} 個標籤 · ${contentNodes.length} 篇內容`;
+const dataJson = JSON.stringify({ nodes: [...rawNodes, ...contentNodes], edges: rawEdges });
+const tagGroups = [...tagContent].sort(
+  ([, a], [, b]) => b.items.length - a.items.length || a.label.localeCompare(b.label, 'zh-TW'),
+);
+const popularTagCount = 6;
 ---
+
+{tagGroups.length > 0 && (
+  <details class="tag-browser" data-tag-browser>
+    <summary>依標籤瀏覽</summary>
+    {tagGroups.length > popularTagCount && (
+      <div class="tag-browser-tools" data-tag-browser-tools hidden>
+        <label class="tag-search">
+          找標籤
+          <input type="search" placeholder="例如 Python" data-tag-search />
+        </label>
+        <button type="button" aria-controls="tag-browser-choices" aria-expanded="false" data-tag-toggle>
+          顯示全部標籤
+        </button>
+      </div>
+    )}
+    <p class="tag-search-status" role="status" data-tag-search-status></p>
+    <div class="tag-choices" id="tag-browser-choices" role="group" aria-label="選擇標籤">
+      {tagGroups.map(([key, { label, items }], index) => {
+        const choiceId = `tag-choice-${index}`;
+        const resultsId = `tag-results-${index}`;
+        return (
+          <>
+            <span class="tag-choice" data-tag-name={label} data-popular-tag={index < popularTagCount ? '' : undefined}>
+              <input type="radio" name="browse-tag" id={choiceId} value={`tag:${key}`}
+                aria-label={`${label}，${items.length} 筆`} aria-controls={resultsId} />
+              <label for={choiceId}>{label} <span class="tag-group-count" aria-hidden="true">{items.length}</span></label>
+            </span>
+            <div class="tag-results" id={resultsId}>
+              <h3>{label} <span class="tag-group-count">{items.length} 筆</span></h3>
+              <ul class="tag-items" role="list">
+                {items.map((item) => (
+                  <li>
+                    <a href={item.url}>
+                      <span class="tag-item-type">{item.type === 'blog' ? '筆記' : '專案'}</span>
+                      <span>{item.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </>
+        );
+      })}
+    </div>
+  </details>
+)}
 
 <div class="tag-graph" id="tag-graph" data-graph={dataJson} data-default-status={graphSummary}>
   <div class="tag-graph-toolbar">
@@ -92,10 +148,74 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
     <li><span class="lg-blog" />筆記文章</li>
     <li><span class="lg-project" />專案</li>
   </ul>
-  <p class="tag-graph-hint" id="tag-graph-hint">點選標籤看關聯，放大可查看筆記與專案名稱。</p>
+  <p class="tag-graph-hint" id="tag-graph-hint">點圖上的標籤可高亮關聯。「依標籤瀏覽」可只看相關內容。</p>
 </div>
 
 <script>
+  import { normalizeSearchText } from '../utils/postSearch';
+
+  function connectTagBrowser(onSelection: (id: string | null) => void) {
+    const browser = document.querySelector<HTMLElement>('[data-tag-browser]');
+    if (!browser) return;
+    const selectedTag = () => browser.querySelector<HTMLInputElement>('input[name="browse-tag"]:checked');
+    const tools = browser.querySelector<HTMLElement>('[data-tag-browser-tools]');
+    const search = tools?.querySelector<HTMLInputElement>('[data-tag-search]');
+    const toggle = tools?.querySelector<HTMLButtonElement>('[data-tag-toggle]');
+    const searchStatus = browser.querySelector<HTMLElement>('[data-tag-search-status]');
+    const choices = [...browser.querySelectorAll<HTMLElement>('[data-tag-name]')].map((choice) => ({
+      choice,
+      name: normalizeSearchText(choice.dataset.tagName ?? ''),
+      popular: choice.hasAttribute('data-popular-tag'),
+      radio: choice.querySelector<HTMLInputElement>('input[type="radio"]')!,
+    }));
+    let showAll = false;
+
+    const updateChoices = () => {
+      if (!search || !toggle || !searchStatus) return;
+      const query = normalizeSearchText(search.value);
+      let matches = 0;
+      for (const { choice, name, popular, radio } of choices) {
+        if (query) {
+          const match = name.includes(query);
+          choice.hidden = !match;
+          if (match) matches += 1;
+          else radio.checked = false;
+        } else {
+          choice.hidden = !showAll && !popular && !radio.checked;
+        }
+      }
+      toggle.hidden = Boolean(query);
+      toggle.setAttribute('aria-expanded', String(showAll));
+      toggle.textContent = showAll ? '顯示常用標籤' : '顯示全部標籤';
+      searchStatus.textContent = query ? (matches ? `找到 ${matches} 個標籤` : '找不到符合的標籤') : '';
+    };
+
+    const updateSelection = () => {
+      updateChoices();
+      onSelection(selectedTag()?.value ?? null);
+    };
+
+    search?.addEventListener('input', (event) => {
+      if (!(event instanceof InputEvent) || !event.isComposing) updateSelection();
+    });
+    search?.addEventListener('compositionend', updateSelection);
+    toggle?.addEventListener('click', () => {
+      showAll = !showAll;
+      updateChoices();
+    });
+    browser.addEventListener('change', (event) => {
+      if (event.target instanceof HTMLInputElement && event.target.type === 'radio') updateSelection();
+    });
+    updateSelection();
+    if (tools) tools.hidden = false;
+
+    return () => {
+      const radio = selectedTag();
+      if (radio) radio.checked = false;
+      updateChoices();
+    };
+  }
+
   const graph = document.getElementById('tag-graph');
   if (graph) {
     const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -175,6 +295,8 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       return label.length > limit ? `${label.slice(0, limit - 1)}…` : label;
     }
 
+    let visibleNodes = nodes;
+
     nodes.forEach((n, nodeIndex) => {
       const g = document.createElementNS(SVG_NS, 'g');
       let shape: SVGElement;
@@ -219,7 +341,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       g.addEventListener('mouseenter', () => hover(n));
       g.addEventListener('mouseleave', clearHover);
       g.addEventListener('focus', () => {
-        setNodeTabStop(nodeIndex);
+        setNodeTabStop(n);
         hover(n);
       });
       g.addEventListener('blur', clearHover);
@@ -230,15 +352,16 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
           return;
         }
 
+        const visibleIndex = visibleNodes.indexOf(n);
         const nextIndex =
           e.key === 'ArrowRight' || e.key === 'ArrowDown'
-            ? nodeIndex + 1
+            ? visibleIndex + 1
             : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
-              ? nodeIndex - 1
+              ? visibleIndex - 1
               : e.key === 'Home'
                 ? 0
                 : e.key === 'End'
-                  ? nodes.length - 1
+                  ? visibleNodes.length - 1
                   : null;
 
         if (nextIndex != null) {
@@ -248,17 +371,16 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       });
     });
 
-    function setNodeTabStop(index: number) {
-      nodes.forEach((node, nodeIndex) => {
-        node.el?.setAttribute('tabindex', nodeIndex === index ? '0' : '-1');
+    function setNodeTabStop(activeNode: GraphNode) {
+      nodes.forEach((node) => {
+        node.el?.setAttribute('tabindex', node === activeNode ? '0' : '-1');
       });
     }
 
     function focusNode(index: number) {
-      if (nodes.length === 0) return;
-      const normalizedIndex = (index + nodes.length) % nodes.length;
-      setNodeTabStop(normalizedIndex);
-      nodes[normalizedIndex].el?.focus();
+      if (visibleNodes.length === 0) return;
+      const normalizedIndex = (index + visibleNodes.length) % visibleNodes.length;
+      visibleNodes[normalizedIndex].el?.focus();
     }
 
     type GraphNode = (typeof nodes)[number];
@@ -315,7 +437,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
     }
 
     // 以節點為中心，算出能把它和所有相連節點一起放進畫面的倍率
-    function fitZoomFor(n: GraphNode) {
+    function fitZoomFor(n: GraphNode, minZoom: number) {
       const PAD = compact ? 56 : 70;
       let ex = 0;
       let ey = 0;
@@ -327,7 +449,7 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       });
       const kx = ex > 0 ? (W / 2 - PAD) / ex : Infinity;
       const ky = ey > 0 ? (H / 2 - PAD) / ey : Infinity;
-      return Math.min(compact ? 2.2 : 2.4, Math.max(1, Math.min(kx, ky)));
+      return Math.min(compact ? 2.2 : 2.4, Math.max(minZoom, Math.min(kx, ky)));
     }
     const zoom = { goalK: 1, sx: 0, sy: 0, wx: 0, wy: 0 };
     let inertiaVX = 0;
@@ -826,17 +948,20 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
 
     // ---------- 聚焦與高亮 ----------
     let focusedId: string | null = null;
+    let filteredByBrowser = false;
 
-    function setFocus(id: string | null) {
+    function setFocus(id: string | null, filterUnrelated = false) {
       focusedId = id;
+      filteredByBrowser = filterUnrelated;
       const n = id ? nodeById.get(id) : undefined;
       centerLock = n ?? null;
-      if (n) setCamera(n.x, n.y, fitZoomFor(n), true);
-      applyOpacity();
+      if (n) setCamera(n.x, n.y, fitZoomFor(n, filterUnrelated ? MIN_K : 1), true);
+      updateFocusView(n, filterUnrelated);
     }
 
     function resetView() {
       setFocus(null);
+      clearBrowseSelection?.();
       setCamera(W / 2, H / 2, 1, true);
     }
 
@@ -855,32 +980,32 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       return active;
     }
 
-    function applyOpacity() {
-      graph.classList.toggle('has-focus', !!focusedId);
-      if (!focusedId) {
-        nodes.forEach((n) => {
-          n.el?.classList.remove('hl', 'dim');
-          if (n.type === 'tag') n.el?.setAttribute('aria-pressed', 'false');
-        });
-        edges.forEach((e) => e.el?.classList.remove('hl', 'dim'));
-        if (status) status.textContent = defaultStatus;
-        return;
-      }
-      const f = nodeById.get(focusedId);
-      if (!f) return;
-      const active = neighborsOf(f);
+    function updateFocusView(selected: GraphNode | undefined, filterUnrelated: boolean) {
+      const active = selected ? neighborsOf(selected) : null;
+      const previousFocus = document.activeElement;
+      graph.classList.toggle('has-focus', Boolean(selected));
+      visibleNodes = filterUnrelated && active ? nodes.filter((n) => active.has(n.id)) : nodes;
       nodes.forEach((n) => {
-        const on = active.has(n.id);
-        n.el?.classList.toggle('dim', !on);
-        n.el?.classList.toggle('hl', n.id === focusedId);
-        if (n.type === 'tag') n.el?.setAttribute('aria-pressed', String(n.id === focusedId));
+        const unrelated = active !== null && !active.has(n.id);
+        n.el?.classList.toggle('dim', unrelated && !filterUnrelated);
+        n.el?.classList.toggle('is-filtered-out', unrelated && filterUnrelated);
+        n.el?.classList.toggle('hl', n === selected);
+        if (n.type === 'tag') n.el?.setAttribute('aria-pressed', String(n === selected));
       });
       edges.forEach((e) => {
-        const on = e.source === f || e.target === f;
-        e.el?.classList.toggle('dim', !on);
+        const on = Boolean(selected && (e.source === selected || e.target === selected));
+        const unrelated = Boolean(selected) && !on;
+        e.el?.classList.toggle('dim', unrelated && !filterUnrelated);
+        e.el?.classList.toggle('is-filtered-out', unrelated && filterUnrelated);
         e.el?.classList.toggle('hl', on);
       });
-      if (status) status.textContent = `${f.label} · ${f.degree} 個關聯`;
+      if (selected && filterUnrelated) {
+        setNodeTabStop(selected);
+        if (nodes.some((n) => n.el === previousFocus && !active?.has(n.id))) {
+          selected.el?.focus({ preventScroll: true });
+        }
+      }
+      if (status) status.textContent = selected ? `${selected.label} · ${selected.degree} 個關聯` : defaultStatus;
     }
 
     function hover(n: GraphNode) {
@@ -922,6 +1047,14 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
       }
     }
 
+    const clearBrowseSelection = connectTagBrowser((id) => {
+      if (id) {
+        if (!filteredByBrowser || id !== focusedId) setFocus(id, true);
+      } else if (filteredByBrowser) {
+        resetView();
+      }
+    });
+
     graph.querySelectorAll<HTMLButtonElement>('[data-graph-action]').forEach((button) => {
       button.addEventListener('click', () => {
         const action = button.dataset.graphAction;
@@ -943,6 +1076,188 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
 </script>
 
 <style>
+  .tag-browser {
+    margin-bottom: 1rem;
+    padding-inline: 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+
+  .tag-browser summary {
+    min-height: 44px;
+    padding-block: 0.5rem;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+
+  .tag-browser > summary {
+    color: var(--accent-text);
+    font-weight: 500;
+  }
+
+  .tag-browser :is(summary, a, button, input[type="search"]):focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+
+  .tag-browser-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.875rem;
+  }
+
+  .tag-browser-tools[hidden],
+  .tag-browser-tools button[hidden] {
+    display: none;
+  }
+
+  .tag-search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1 1 11rem;
+    max-width: 19rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .tag-search input {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    font-size: 1rem;
+  }
+
+  .tag-browser-tools button {
+    min-height: 44px;
+    padding: 0.375rem 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .tag-search-status {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+
+  .tag-search-status:not(:empty) {
+    margin-top: 0.5rem;
+  }
+
+  .tag-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-block: 0.5rem 0.875rem;
+  }
+
+  .tag-choice {
+    position: relative;
+    max-width: 100%;
+  }
+
+  .tag-choice input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .tag-choice label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .tag-choice:hover label,
+  .tag-choice input:checked + label {
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .tag-choice input:checked + label {
+    background: var(--accent-light);
+  }
+
+  .tag-choice input:focus-visible + label {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+
+  .tag-results {
+    display: none;
+    order: 1;
+    width: 100%;
+    min-width: 0;
+    margin-top: 0.25rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .tag-choice:has(input:checked) + .tag-results {
+    display: block;
+  }
+
+  .tag-results h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .tag-group-count,
+  .tag-item-type {
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+
+  .tag-results .tag-group-count {
+    margin-inline-start: 0.5rem;
+  }
+
+  .tag-items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tag-items a {
+    display: flex;
+    align-items: baseline;
+    gap: 0.625rem;
+    min-height: 44px;
+    padding-block: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  .tag-item-type {
+    flex-shrink: 0;
+  }
+
   .tag-graph {
     max-width: 800px;
     margin: 0 auto;
@@ -1099,6 +1414,11 @@ const dataJson = JSON.stringify({ nodes: rawNodes, edges: rawEdges });
 
   :global(.node.dim) {
     opacity: 0.08;
+  }
+
+  .tag-graph :global(.is-filtered-out) {
+    visibility: hidden;
+    pointer-events: none;
   }
 
   :global(.node-tag circle) {

@@ -315,6 +315,10 @@ const projects = [...new Set(PINNED_PROJECT_IDS)]
       width: min(100%, 14rem);
     }
 
+    .project-media:not(:has(img)) {
+      display: none;
+    }
+
     #topic-map {
       scroll-margin-top: 8.5rem;
     }

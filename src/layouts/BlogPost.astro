@@ -21,12 +21,7 @@ const { title, description, pubDate, updatedDate, heroImage, tags, headings = []
     <Header />
     <main>
       <article style="position: relative;">
-        {heroImage && (
-          <div style="margin-bottom: 2.5rem;">
-            <Image src={heroImage} alt="" width={1020} height={510} style="width: 100%; height: auto; display: block; border-radius: 8px;" />
-          </div>
-        )}
-
+        <slot name="list-link" />
         <header style="margin-bottom: 2.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border);">
           <time style="display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: 0.75rem;">
             {pubDate.toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' })}
@@ -49,6 +44,12 @@ const { title, description, pubDate, updatedDate, heroImage, tags, headings = []
             </p>
           )}
         </header>
+
+        {heroImage && (
+          <div style="margin-bottom: 2.5rem;">
+            <Image src={heroImage} alt="" width={1020} height={510} style="width: 100%; height: auto; display: block; border-radius: 8px;" />
+          </div>
+        )}
 
         {readingLayout ? (
           <ReadingContent headings={headings}><slot /></ReadingContent>
