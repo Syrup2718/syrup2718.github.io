@@ -98,8 +98,9 @@ const tocItems = headings.filter(({ depth }) => depth === 2 || depth === 3);
     text-align-last: start;
   }
 
-  .reading-content :global(:is(p, li, blockquote, table, figcaption)) {
+  .reading-content :global(:is(p, li, blockquote, figcaption)) {
     font-family: var(--font-prose);
+    font-size: 1.0625rem;
   }
 
   .reading-content :global(p),
@@ -159,7 +160,6 @@ const tocItems = headings.filter(({ depth }) => depth === 2 || depth === 3);
     margin-block: 1.5em;
     padding: 0.75em 1em;
     color: var(--fg);
-    font-size: 1em;
     font-style: normal;
   }
 
@@ -237,6 +237,7 @@ const tocItems = headings.filter(({ depth }) => depth === 2 || depth === 3);
     display: block;
     max-width: 100%;
     overflow-x: auto;
+    font-family: var(--font-prose);
     font-size: 0.9em;
     line-height: 1.7;
     white-space: normal;
