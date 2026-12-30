@@ -75,7 +75,7 @@ const popularTagCount = 6;
 ---
 
 {tagGroups.length > 0 && (
-  <details class="tag-browser" data-tag-browser>
+  <details class="tag-browser" data-tag-browser hidden>
     <summary>依標籤瀏覽</summary>
     {tagGroups.length > popularTagCount && (
       <div class="tag-browser-tools" data-tag-browser-tools hidden>
@@ -92,28 +92,12 @@ const popularTagCount = 6;
     <div class="tag-choices" id="tag-browser-choices" role="group" aria-label="選擇標籤">
       {tagGroups.map(([key, { label, items }], index) => {
         const choiceId = `tag-choice-${index}`;
-        const resultsId = `tag-results-${index}`;
         return (
-          <>
-            <span class="tag-choice" data-tag-name={label} data-popular-tag={index < popularTagCount ? '' : undefined}>
-              <input type="radio" name="browse-tag" id={choiceId} value={`tag:${key}`}
-                aria-label={`${label}，${items.length} 筆`} aria-controls={resultsId} />
-              <label for={choiceId}>{label} <span class="tag-group-count" aria-hidden="true">{items.length}</span></label>
-            </span>
-            <div class="tag-results" id={resultsId}>
-              <h3>{label} <span class="tag-group-count">{items.length} 筆</span></h3>
-              <ul class="tag-items" role="list">
-                {items.map((item) => (
-                  <li>
-                    <a href={item.url}>
-                      <span class="tag-item-type">{item.type === 'blog' ? '筆記' : '專案'}</span>
-                      <span>{item.label}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </>
+          <span class="tag-choice" data-tag-name={label} data-popular-tag={index < popularTagCount ? '' : undefined}>
+            <input type="radio" name="browse-tag" id={choiceId} value={`tag:${key}`}
+              aria-label={`${label}，${items.length} 筆`} aria-controls="tag-graph" />
+            <label for={choiceId}>{label} <span class="tag-group-count" aria-hidden="true">{items.length}</span></label>
+          </span>
         );
       })}
     </div>
@@ -208,6 +192,7 @@ const popularTagCount = 6;
     });
     updateSelection();
     if (tools) tools.hidden = false;
+    browser.hidden = false;
 
     return () => {
       const radio = selectedTag();
@@ -1095,7 +1080,7 @@ const popularTagCount = 6;
     font-weight: 500;
   }
 
-  .tag-browser :is(summary, a, button, input[type="search"]):focus-visible {
+  .tag-browser :is(summary, button, input[type="search"]):focus-visible {
     outline: 2px solid var(--accent-text);
     outline-offset: 2px;
   }
@@ -1210,52 +1195,9 @@ const popularTagCount = 6;
     outline-offset: 2px;
   }
 
-  .tag-results {
-    display: none;
-    order: 1;
-    width: 100%;
-    min-width: 0;
-    margin-top: 0.25rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--border);
-  }
-
-  .tag-choice:has(input:checked) + .tag-results {
-    display: block;
-  }
-
-  .tag-results h3 {
-    margin: 0;
-    font-size: 1rem;
-  }
-
-  .tag-group-count,
-  .tag-item-type {
+  .tag-group-count {
     color: var(--muted);
     font-size: 0.8125rem;
-  }
-
-  .tag-results .tag-group-count {
-    margin-inline-start: 0.5rem;
-  }
-
-  .tag-items {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .tag-items a {
-    display: flex;
-    align-items: baseline;
-    gap: 0.625rem;
-    min-height: 44px;
-    padding-block: 0.5rem;
-    overflow-wrap: anywhere;
-  }
-
-  .tag-item-type {
-    flex-shrink: 0;
   }
 
   .tag-graph {

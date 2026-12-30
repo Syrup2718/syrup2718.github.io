@@ -85,7 +85,7 @@ const contactItems: ContactItem[] = [
         <p>一隻野生的糖漿，喜歡寫程式、看書、玩遊戲。</p>
         <a class="contact-shortcut" href="#about-contact">聯繫方式 <span aria-hidden="true">↓</span></a>
       </header>
-      <section class="about-section">
+      <section class="about-section about-intro">
         <h2>自我介紹</h2>
         <p>
           嗨嗨你們好吖，我是糖漿，目前就讀於臺北科技大學，現在已經是個20歲的老人家惹QWQ。這裡是我在網路世界搭建的小窩，主要會記錄一些生活碎片、技術筆記、個人專題，還有偶爾突然冒出來的心得感想。雖然內容可能有點雜亂，但也算是我一路學習與成長留下來的足跡，歡迎你們來探險探險～
@@ -103,7 +103,7 @@ const contactItems: ContactItem[] = [
           至於未來的夢想，我希望有一天可以環遊世界，親眼看看不同國家的風景、文化與生活方式，認識更多有趣的人，也留下只屬於自己的故事。希望未來回頭看的時候，可以對自己說：「雖然一路上跌跌撞撞，但至少有努力去做真正想做的事情，沒有留下太多遺憾。」
         </p>
         <p>
-          總之，這裡就是一隻糖漿的生活與紀錄。如果你剛好也喜歡人工智慧、機器人、資訊安全，或只是路過這小小的窩，都很歡迎留下來看看。希望我的文章能帶給你一點點幫助或是一點點靈感～
+          總之，這裡就是一隻糖漿的生活與紀錄，想到什麼就寫什麼(੭ ᐕ)੭。如果你剛好也喜歡人工智慧、機器人、資訊安全，或只是路過這小小的窩，都很歡迎留下來看看。希望我的文章能帶給你一點點幫助或是一點點靈感～
         </p>
       </section>
 
@@ -265,6 +265,11 @@ const contactItems: ContactItem[] = [
 
   .about-section h2 {
     font-weight: 700;
+  }
+
+  .about-intro > p {
+    text-align: justify;
+    text-align-last: start;
   }
 
   .library-trigger {

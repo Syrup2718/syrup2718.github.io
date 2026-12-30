@@ -93,6 +93,15 @@ const tocItems = headings.filter(({ depth }) => depth === 2 || depth === 3);
     overflow-wrap: anywhere;
   }
 
+  .reading-content > :global(p) {
+    text-align: justify;
+    text-align-last: start;
+  }
+
+  .reading-content :global(:is(p, li, blockquote, table, figcaption)) {
+    font-family: var(--font-prose);
+  }
+
   .reading-content :global(p),
   .reading-content :global(ul),
   .reading-content :global(ol) {

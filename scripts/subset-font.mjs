@@ -5,14 +5,10 @@ import subsetFont from 'subset-font';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceRoot = path.join(projectRoot, 'src');
-const sourceFont = path.join(sourceRoot, 'assets', 'fonts', 'setofont-source.woff2');
-const outputFont = path.join(
-  projectRoot,
-  'public',
-  'fonts',
-  'setofont',
-  'setofont-subset.woff2',
-);
+const fonts = [
+  { source: 'setofont-source.woff2', output: 'setofont/setofont-subset.woff2' },
+  { source: 'genjyuugothic-regular.woff2', output: 'genjyuugothic/genjyuugothic-subset.woff2' },
+];
 
 const textExtensions = new Set([
   '.astro',
@@ -56,21 +52,25 @@ function formatBytes(bytes) {
 const files = await collectTextFiles(sourceRoot);
 const sourceText = await Promise.all(files.map((file) => readFile(file, 'utf8')));
 const glyphs = [...new Set(`${requiredCharacters}${sourceText.join('')}`)].join('');
-const original = await readFile(sourceFont);
-const subset = await subsetFont(original, glyphs, {
-  targetFormat: 'woff2',
-  preserveNameIds: [0, 1, 2, 3, 4, 5, 6, 13, 14],
-});
 
-if (subset.subarray(0, 4).toString('ascii') !== 'wOF2') {
-  throw new Error('產生的檔案不是有效的 WOFF2 字型。');
+for (const { source, output } of fonts) {
+  const original = await readFile(path.join(sourceRoot, 'assets', 'fonts', source));
+  const subset = await subsetFont(original, glyphs, {
+    targetFormat: 'woff2',
+    preserveNameIds: [0, 1, 2, 3, 4, 5, 6, 13, 14],
+  });
+
+  if (subset.subarray(0, 4).toString('ascii') !== 'wOF2') {
+    throw new Error(`${output} 不是有效的 WOFF2 字型。`);
+  }
+
+  const outputFont = path.join(projectRoot, 'public', 'fonts', output);
+  await mkdir(path.dirname(outputFont), { recursive: true });
+  await writeFile(outputFont, subset);
+
+  const reduction = ((1 - subset.length / original.length) * 100).toFixed(1);
+  console.log(
+    `[font:subset] ${output} · ${files.length} files, ${[...glyphs].length} characters: ` +
+    `${formatBytes(original.length)} → ${formatBytes(subset.length)} (${reduction}% smaller)`,
+  );
 }
-
-await mkdir(path.dirname(outputFont), { recursive: true });
-await writeFile(outputFont, subset);
-
-const reduction = ((1 - subset.length / original.length) * 100).toFixed(1);
-console.log(
-  `[font:subset] ${files.length} files, ${[...glyphs].length} characters: ` +
-  `${formatBytes(original.length)} → ${formatBytes(subset.length)} (${reduction}% smaller)`,
-);
