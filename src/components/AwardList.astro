@@ -26,11 +26,11 @@ const awards = await Promise.all(items.map(async (item) => {
 ---
 
 <award-list id={id} data-document-label={label}>
-  <ul class="awards">
+  <ul class="awards" role="list">
     {awards.map((award) => (
       <li>
         <button type="button" class="award-trigger" data-award-trigger aria-haspopup="dialog">
-          <span>{award.title}</span>
+          <span data-award-label>{award.title}</span>
           <span class="visually-hidden">{award.image ? `，查看${label}` : `，${label}照片暫缺`}</span>
         </button>
         <template data-award-content data-title={award.title}>
@@ -50,11 +50,9 @@ const awards = await Promise.all(items.map(async (item) => {
     ))}
   </ul>
 
-  <div class="award-preview" popover="manual" aria-label={`${label}預覽`}>
-    <button type="button" class="preview-open" aria-label={`開啟${label}大圖`}>
-      <span data-preview-content></span>
-      <span class="preview-hint">點擊查看大圖</span>
-    </button>
+  <div class="award-preview" popover="manual" aria-hidden="true">
+    <div data-preview-content></div>
+    <span class="preview-hint">點擊名稱查看大圖</span>
   </div>
 
   <dialog class="award-dialog" aria-labelledby={dialogTitleId}>
@@ -80,36 +78,48 @@ const awards = await Promise.all(items.map(async (item) => {
       const error = this.querySelector<HTMLElement>('.image-error')!;
       const canHover = window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 768px)');
       let active: HTMLButtonElement | undefined;
-      let closeTimer: number | undefined;
       let previousOverflow = '';
+      let previewWidth = 0;
+      let previewHeight = 0;
+      const gap = 12;
 
       const hidePreview = () => {
-        window.clearTimeout(closeTimer);
         if (preview.matches(':popover-open')) preview.hidePopover();
-      };
-      const scheduleHide = () => {
-        closeTimer = window.setTimeout(hidePreview, 160);
       };
       const contentFor = (button: HTMLButtonElement) =>
         button.nextElementSibling as HTMLTemplateElement;
 
-      const showPreview = (button: HTMLButtonElement) => {
-        window.clearTimeout(closeTimer);
+      const placePreview = (left: number, top: number) => {
+        preview.style.left = `${Math.max(gap, Math.min(left, window.innerWidth - previewWidth - gap))}px`;
+        preview.style.top = `${Math.max(gap, Math.min(top, window.innerHeight - previewHeight - gap))}px`;
+      };
+
+      const followPointer = ({ clientX, clientY }: PointerEvent) => {
+        const pointerGap = 32;
+        const fitsOnRight = clientX + previewWidth + pointerGap + gap <= window.innerWidth;
+        const left = fitsOnRight ? clientX + pointerGap : clientX - previewWidth - pointerGap;
+        placePreview(left, clientY);
+      };
+
+      const showPreview = (button: HTMLButtonElement, pointer?: PointerEvent) => {
         if (!canHover.matches || dialog.open) return;
         active = button;
         previewContent.replaceChildren(contentFor(button).content.cloneNode(true));
         preview.showPopover();
+        previewWidth = preview.offsetWidth;
+        previewHeight = preview.offsetHeight;
+        if (pointer) {
+          followPointer(pointer);
+          return;
+        }
+
         const rect = button.getBoundingClientRect();
-        const width = preview.offsetWidth;
-        const height = preview.offsetHeight;
-        const gap = 12;
         // Prefer the right side; otherwise place it below or above the row.
-        const beside = rect.right + gap + width <= window.innerWidth - gap;
-        const left = beside ? rect.right + gap : Math.max(gap, Math.min(rect.left, window.innerWidth - width - gap));
-        const top = beside ? rect.top : rect.bottom + gap + height <= window.innerHeight - gap
-          ? rect.bottom + gap : rect.top - height - gap;
-        preview.style.left = `${left}px`;
-        preview.style.top = `${Math.max(gap, Math.min(top, window.innerHeight - height - gap))}px`;
+        const beside = rect.right + gap + previewWidth <= window.innerWidth - gap;
+        const left = beside ? rect.right + gap : rect.left;
+        const top = beside ? rect.top : rect.bottom + gap + previewHeight <= window.innerHeight - gap
+          ? rect.bottom + gap : rect.top - previewHeight - gap;
+        placePreview(left, top);
       };
 
       const openDialog = (button: HTMLButtonElement) => {
@@ -130,20 +140,27 @@ const awards = await Promise.all(items.map(async (item) => {
       };
 
       this.querySelectorAll<HTMLButtonElement>('[data-award-trigger]').forEach((button) => {
-        button.addEventListener('pointerenter', () => showPreview(button));
-        button.addEventListener('pointerleave', scheduleHide);
-        button.addEventListener('focus', () => showPreview(button));
-        button.addEventListener('blur', scheduleHide);
+        const label = button.querySelector<HTMLElement>('[data-award-label]')!;
+        label.addEventListener('pointerenter', (event) => {
+          if (event.pointerType === 'mouse') showPreview(button, event);
+        });
+        label.addEventListener('pointermove', (event) => {
+          if (event.pointerType === 'mouse' && active === button && preview.matches(':popover-open')) {
+            followPointer(event);
+          }
+        });
+        label.addEventListener('pointerleave', (event) => {
+          if (event.pointerType === 'mouse' && active === button) hidePreview();
+        });
+        button.addEventListener('focus', () => {
+          if (button.matches(':focus-visible')) showPreview(button);
+        });
+        button.addEventListener('blur', hidePreview);
         button.addEventListener('click', () => openDialog(button));
       });
-      preview.addEventListener('pointerenter', () => window.clearTimeout(closeTimer));
-      preview.addEventListener('pointerleave', scheduleHide);
-      preview.addEventListener('focusin', () => window.clearTimeout(closeTimer));
-      preview.addEventListener('focusout', scheduleHide);
-      preview.querySelector('button')!.addEventListener('click', () => { if (active) openDialog(active); });
       previewContent.addEventListener('error', (event) => {
         if (event.target instanceof HTMLImageElement) {
-          previewContent.textContent = '預覽暫時無法載入，點擊查看大圖。';
+          previewContent.textContent = '預覽暫時無法載入。';
         }
       }, true);
       dialog.querySelector('button')!.addEventListener('click', () => dialog.close());
@@ -171,17 +188,35 @@ const awards = await Promise.all(items.map(async (item) => {
 <style>
   award-list { display: block; }
   .awards { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; }
-  .awards li { position: relative; padding-left: 1.25rem; margin-bottom: 0.5rem; font-size: 1rem; line-height: 1.6; }
-  .awards li::before { content: ''; position: absolute; left: 0; top: 0.6em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .awards li { margin: 0 0 0.5rem; font-size: 1rem; line-height: 1.6; }
   .awards li:last-child { margin-bottom: 0; }
   button { font: inherit; color: inherit; cursor: pointer; }
   button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
-  .award-trigger { display: inline; border: 0; padding: 0; background: transparent; text-align: left; line-height: inherit; }
+  .award-trigger {
+    display: inline-grid;
+    grid-template-columns: 0.375rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: 0.875rem;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    vertical-align: top;
+    line-height: inherit;
+    overflow-wrap: anywhere;
+  }
+  .award-trigger::before {
+    content: '';
+    width: 0.375rem;
+    height: 0.375rem;
+    margin-top: calc((1lh - 0.375rem) / 2);
+    border-radius: 50%;
+    background: var(--accent);
+  }
   .award-trigger:hover { color: var(--accent-text); }
-  .award-preview { position: fixed; inset: auto; width: 300px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); margin: 0; padding: 0.75rem; overflow: auto; border: 1px solid var(--border); border-radius: 4px; color: var(--fg); background: var(--bg); }
+  .award-preview { position: fixed; inset: auto; width: 300px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); margin: 0; padding: 0.75rem; overflow: auto; border: 1px solid var(--border); border-radius: 4px; color: var(--fg); background: var(--bg); pointer-events: none; }
   .award-preview:popover-open { animation: preview-in 120ms ease-out; }
-  .preview-open { display: block; width: 100%; border: 0; padding: 0; background: transparent; }
-  [data-preview-content] { display: block; }
   .award-preview img { display: block; width: 100%; height: 220px; object-fit: contain; }
   .preview-hint { display: block; margin-top: 0.5rem; color: var(--muted); font-size: 0.8rem; text-align: center; }
   .award-placeholder { display: flex; min-height: 220px; padding: 1.5rem; box-sizing: border-box; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; background: var(--accent-light); color: var(--accent-text); text-align: center; }
@@ -200,6 +235,12 @@ const awards = await Promise.all(items.map(async (item) => {
   .image-error { color: var(--muted); font-size: 0.9rem; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @keyframes preview-in { from { opacity: 0; } to { opacity: 1; } }
-  @media (max-width: 767px) { .award-dialog { padding: 1rem; } .award-trigger { min-height: 44px; } }
+  @media (max-width: 767px) {
+    .award-dialog { padding: 1rem; }
+    .award-trigger {
+      display: grid;
+      width: 100%;
+    }
+  }
   @media (prefers-reduced-motion: reduce) { .award-preview:popover-open { animation: none; } }
 </style>

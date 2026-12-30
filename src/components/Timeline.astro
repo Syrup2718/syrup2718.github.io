@@ -7,88 +7,107 @@ interface TimelineItem {
 
 interface Props {
   items: TimelineItem[];
-  align?: 'left' | 'alternate' | 'center';
 }
 
-const { items, align = 'left' } = Astro.props;
+const { items } = Astro.props;
 ---
 
-<div class="timeline" data-align={align}>
-  {items.map((item, index) => (
-    <div class="timeline-item">
-      <div class="timeline-marker" />
+<ol class="timeline" role="list">
+  {items.map((item) => (
+    <li class="timeline-item">
+      <span class="timeline-track" aria-hidden="true"></span>
       <div class="timeline-content">
-        <time class="timeline-date">{item.date}</time>
+        <time class="timeline-date" datetime={item.date.replace('/', '-')}>{item.date}</time>
         <h3 class="timeline-title">{item.title}</h3>
         {item.description && <p class="timeline-description">{item.description}</p>}
       </div>
-    </div>
+    </li>
   ))}
-</div>
+</ol>
 
 <style>
   .timeline {
-    position: relative;
-    padding-left: 2rem;
-    max-width: 800px;
-    margin-bottom: 2rem;
-  }
-
-  .timeline::before {
-    content: '';
-    position: absolute;
-    left: 7px;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: var(--border);
-    border-radius: 1px;
+    --track-width: 1rem;
+    --text-inset: 3rem;
+    --marker-size: 14px;
+    --date-size: 1.1rem;
+    --date-line-height: calc(var(--date-size) * 1.85);
+    --marker-center: calc(var(--date-line-height) / 2);
+    margin: 0 0 2rem;
+    padding: 0;
+    list-style: none;
   }
 
   .timeline-item {
+    display: grid;
+    grid-template-columns: var(--track-width) minmax(0, 1fr);
+    column-gap: calc(var(--text-inset) - var(--track-width));
+    margin: 0;
+  }
+
+  .timeline-track {
     position: relative;
+    grid-column: 1;
+  }
+
+  .timeline-track::before,
+  .timeline-track::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: 50%;
+  }
+
+  .timeline-track::before {
+    inset-block: 0;
+    width: 2px;
+    transform: translateX(-50%);
+    background: var(--border);
+  }
+
+  .timeline-item:first-child .timeline-track::before {
+    inset-block-start: var(--marker-center);
+  }
+
+  .timeline-item:last-child .timeline-track::before {
+    inset-block-end: auto;
+    height: var(--marker-center);
+  }
+
+  .timeline-item:only-child .timeline-track::before {
+    display: none;
+  }
+
+  .timeline-track::after {
+    inset-block-start: var(--marker-center);
+    width: var(--marker-size);
+    height: var(--marker-size);
+    box-sizing: border-box;
+    transform: translate(-50%, -50%);
+    border: 3px solid var(--bg);
+    outline: 2px solid var(--accent);
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .timeline-item:not(:last-child) .timeline-content {
     padding-bottom: 1.2rem;
   }
 
-  .timeline-item:last-child {
-    padding-bottom: 0;
-  }
-
-  .timeline-marker {
-    position: absolute;
-    left: -1.875rem;
-    top: 0.55rem;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--accent);
-    border: 3px solid var(--bg);
-    box-shadow: 0 0 0 2px var(--accent);
-    flex-shrink: 0;
-    z-index: 1;
-  }
-
-  .timeline-content {
-    padding-left: 1rem;
-    padding-top: 0;
-  }
-
   .timeline-date {
-    display: inline-block;
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: var(--accent);
+    display: block;
     margin-bottom: 0.1rem;
-    margin-top: -1rem;
+    font-size: var(--date-size);
+    font-weight: 600;
+    line-height: var(--date-line-height);
+    color: var(--accent);
     font-variant-numeric: tabular-nums;
   }
 
   .timeline-title {
     margin: 0;
     font-size: 1.0625rem;
-    font-weight: 500;
-    color: var(--fg);
     line-height: 1.4;
+    overflow-wrap: anywhere;
   }
 
   .timeline-description {
@@ -98,89 +117,11 @@ const { items, align = 'left' } = Astro.props;
     line-height: 1.7;
   }
 
-  /* Alternate alignment */
-  .timeline[data-align="alternate"] .timeline-item:nth-child(even) {
-    padding-left: 50%;
-  }
-
-  .timeline[data-align="alternate"] .timeline-item:nth-child(even) .timeline-marker {
-    left: calc(50% - 7px);
-  }
-
-  .timeline[data-align="alternate"] .timeline-item:nth-child(even)::before {
-    content: '';
-    position: absolute;
-    left: calc(50% - 1px);
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: var(--border);
-  }
-
-  .timeline[data-align="center"] .timeline-item {
-    display: flex;
-    align-items: flex-start;
-  }
-
-  .timeline[data-align="center"] .timeline-marker {
-    left: calc(50% - 7px);
-  }
-
-  .timeline[data-align="center"] .timeline-content {
-    width: calc(50% - 2rem);
-    padding-left: 0;
-  }
-
-  .timeline[data-align="center"] .timeline-item:nth-child(even) .timeline-content {
-    margin-left: auto;
-    padding-left: 0;
-    padding-right: 2rem;
-    text-align: right;
-  }
-
-  .timeline[data-align="center"] .timeline-item:nth-child(even) .timeline-marker {
-    left: calc(50% - 7px);
-  }
-
   @media (max-width: 640px) {
     .timeline {
-      padding-left: 1.5rem;
-    }
-
-    .timeline::before {
-      left: 5px;
-    }
-
-    .timeline-marker {
-      left: -1.625rem;
-      width: 12px;
-      height: 12px;
-    }
-
-    .timeline[data-align="alternate"] .timeline-item:nth-child(even),
-    .timeline[data-align="center"] .timeline-item:nth-child(even) {
-      padding-left: 0;
-      text-align: left;
-    }
-
-    .timeline[data-align="alternate"] .timeline-item:nth-child(even) .timeline-marker,
-    .timeline[data-align="center"] .timeline-item:nth-child(even) .timeline-marker {
-      left: -1.625rem;
-    }
-
-    .timeline[data-align="center"] .timeline-item {
-      display: block;
-    }
-
-    .timeline[data-align="center"] .timeline-content {
-      width: 100%;
-      padding-left: 1rem;
-      padding-right: 0;
-      text-align: left;
-    }
-
-    .timeline[data-align="alternate"] .timeline-item:nth-child(even)::before {
-      display: none;
+      --track-width: 0.75rem;
+      --text-inset: 2.5rem;
+      --marker-size: 12px;
     }
   }
 </style>

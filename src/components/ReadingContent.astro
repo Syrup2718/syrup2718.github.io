@@ -287,6 +287,20 @@ const tocItems = headings.filter(({ depth }) => depth === 2 || depth === 3);
 
   @media (max-width: 640px) {
     .reading-content { font-size: 1.125rem; }
+
+    .reading-content :global(.code-block) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .reading-content :global(.code-toolbar) {
+      grid-area: 1 / 1;
+      justify-self: end;
+    }
+
+    .reading-content :global(.code-block pre) {
+      grid-area: 2 / 1;
+      padding-inline-end: 1.25rem;
+    }
   }
 
 </style>

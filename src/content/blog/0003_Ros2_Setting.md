@@ -28,8 +28,8 @@ Workspace -> Package -> Node -> Build -> Source -> Run
 mkdir -p ~/ros2_ws/src
 ``` 
 
-`ros2_ws` 就是整個的工作區
-`src` 則是放置程式碼的地方
+- `ros2_ws` 就是整個的工作區
+- `src` 則是放置程式碼的地方
 
 ### 建立 Package
 
@@ -45,9 +45,9 @@ cd ~/ros2_ws/src
 ros2 pkg create <package_name> --build-type ament_python --node-name <node_name> --dependencies rclpy px4_msgs
 ```
 
-`--build-type` 可以選擇用 c++ 或 python
-`--node-name` 就是節點名稱
-`--dependencies` 是會使用到的依賴項目
+- `--build-type` 可以選擇用 c++ 或 python
+- `--node-name` 就是節點名稱
+- `--dependencies` 是會使用到的依賴項目
 
 整個資料夾會變成這樣子
 ```shell
@@ -105,9 +105,9 @@ if __name__ == '__main__':
     main()
 ```
 
-`class TestNode(Node):` 代表建立一個 Node。
-`rclpy.init(args=args)` 代表初始化 ROS2 Python 系統。
-`rclpy.spin(node)` 讓這個 Node 一直活著，等待 ROS2 事件。
+- `class TestNode(Node):` 代表建立一個 Node。
+- `rclpy.init(args=args)` 代表初始化 ROS2 Python 系統。
+- `rclpy.spin(node)` 讓這個 Node 一直活著，等待 ROS2 事件。
 
 寫好程式之後，還要再去 setup.py 設定
 ```py
@@ -138,8 +138,8 @@ source /opt/ros/humble/setup.bash
 colcon build --symlink-install --packages-select <pkg_name>
 ```
 
-`--symlink-install` 當你在修改程式碼後，不用每次的重新 build
-`--packages-select` 能夠只針對某個 package 去 build
+- `--symlink-install` 當你在修改程式碼後，不用每次的重新 build
+- `--packages-select` 能夠只針對某個 package 去 build
 
 跑完後就會把東西丟到 `install/` 裡面，然後就可以使用下面的指令來載入我們的 workspace。
 ```shell

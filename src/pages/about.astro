@@ -1,6 +1,8 @@
 ---
-import Layout from '../layouts/BlogPost.astro';
 import Avatar from '../assets/avatar.jpg';
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
 import Timeline from '../components/Timeline.astro';
 import AwardList from '../components/AwardList.astro';
 
@@ -51,129 +53,149 @@ const contactItems: ContactItem[] = [
 ];
 ---
 
-<Layout
-  title="關於我"
-  description="關於這個小窩的介紹"
-  pubDate={new Date('2024-01-01')}
->
-<div style="text-align: center; margin-bottom: 2.5rem;">
-  <button
-    class="library-trigger"
-    type="button"
-    data-library-trigger
-    data-knocks="0"
-    aria-label="糖漿Syrup 的頭像"
-    title="嗯……？"
-  >
-    <img
-      class="library-avatar"
-      src={Avatar.src}
-      alt=""
-    />
-    <span class="secret-rings" aria-hidden="true">
-      <span></span>
-      <span></span>
-    </span>
-  </button>
-  <span class="sr-only" data-secret-message aria-live="polite"></span>
-  <h2 style="margin: 1rem 0 0.5rem; font-size: 1.5rem; font-weight: 500;">
-    糖漿Syrup
-  </h2>
-  <p style="margin: 0; color: var(--muted); font-size: 0.9375rem;">
-    一隻野生的糖漿，喜歡寫程式、看書、玩遊戲。
-  </p>
-  <a class="contact-shortcut" href="#about-contact">聯繫方式 <span aria-hidden="true">↓</span></a>
-</div>
-  <h2>自我介紹</h2>
-  <p>
-    嗨嗨你們好吖，我是糖漿，目前就讀於臺北科技大學，現在已經是個20歲的老人家惹QWQ。這裡是我在網路世界搭建的小窩，主要會記錄一些生活碎片、技術筆記、個人專題，還有偶爾突然冒出來的心得感想。雖然內容可能有點雜亂，但也算是我一路學習與成長留下來的足跡，歡迎你們來探險探險～
-  </p>
-  <p>
-    我的興趣範圍非常廣，人工智慧、機器人、資訊安全，這些都是我有興趣ㄉ。平常喜歡研究一些新技術，也很享受把腦袋裡天馬行空的想法，一點一點做成真正可以運作的東西。雖然製作過程中經常遇到各種 Bug，有時候修好一個問題，又會冒出三個新的問題，但看到作品成功動起來的那一刻，還是會覺得超級有成就感！
-  </p>
-  <p>
-    除了研究技術之外，我平常也喜歡看小說、聽音樂、玩玩遊戲，偶爾發發呆或沉浸在自己的幻想世界裡。對我來說這些都是忙碌生活中的充電方式，也常常能從故事、音樂和遊戲裡獲得一些新的靈感。
-  </p>
-  <p> 
-    我是一個對很多事情都充滿好奇心的人，只要看到有趣的東西，就會忍不住想去了解看看。也因為想做的事情實在太多了，所以經常同時挖了好幾個坑，然後再慢慢努力把它們填回去(◍ˊㅿˋ◍)。
-  </p>
-  <p> 
-    至於未來的夢想，我希望有一天可以環遊世界，親眼看看不同國家的風景、文化與生活方式，認識更多有趣的人，也留下只屬於自己的故事。希望未來回頭看的時候，可以對自己說：「雖然一路上跌跌撞撞，但至少有努力去做真正想做的事情，沒有留下太多遺憾。」
-  </p>
-  <p> 
-    總之，這裡就是一隻糖漿的生活與紀錄。如果你剛好也喜歡人工智慧、機器人、資訊安全，或只是路過這小小的窩，都很歡迎留下來看看。希望我的文章能帶給你一點點幫助或是一點點靈感～
-  </p>
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <BaseHead title="關於我" description="關於這個小窩的介紹" />
+  </head>
+  <body>
+    <Header />
+    <main class="about-main">
+      <header class="about-profile">
+        <button
+          class="library-trigger"
+          type="button"
+          data-library-trigger
+          data-knocks="0"
+          aria-label="糖漿Syrup 的頭像"
+          title="嗯……？"
+        >
+          <img
+            class="library-avatar"
+            src={Avatar.src}
+            alt=""
+          />
+          <span class="secret-rings" aria-hidden="true">
+            <span></span>
+            <span></span>
+          </span>
+        </button>
+        <span class="sr-only" data-secret-message aria-live="polite"></span>
+        <h1>糖漿Syrup</h1>
+        <p>一隻野生的糖漿，喜歡寫程式、看書、玩遊戲。</p>
+        <a class="contact-shortcut" href="#about-contact">聯繫方式 <span aria-hidden="true">↓</span></a>
+      </header>
+      <section class="about-section">
+        <h2>自我介紹</h2>
+        <p>
+          嗨嗨你們好吖，我是糖漿，目前就讀於臺北科技大學，現在已經是個20歲的老人家惹QWQ。這裡是我在網路世界搭建的小窩，主要會記錄一些生活碎片、技術筆記、個人專題，還有偶爾突然冒出來的心得感想。雖然內容可能有點雜亂，但也算是我一路學習與成長留下來的足跡，歡迎你們來探險探險～
+        </p>
+        <p>
+          我的興趣範圍非常廣，人工智慧、機器人、資訊安全，這些都是我有興趣ㄉ。平常喜歡研究一些新技術，也很享受把腦袋裡天馬行空的想法，一點一點做成真正可以運作的東西。雖然製作過程中經常遇到各種 Bug，有時候修好一個問題，又會冒出三個新的問題，但看到作品成功動起來的那一刻，還是會覺得超級有成就感！
+        </p>
+        <p>
+          除了研究技術之外，我平常也喜歡看小說、聽音樂、玩玩遊戲，偶爾發發呆或沉浸在自己的幻想世界裡。對我來說這些都是忙碌生活中的充電方式，也常常能從故事、音樂和遊戲裡獲得一些新的靈感。
+        </p>
+        <p>
+          我是一個對很多事情都充滿好奇心的人，只要看到有趣的東西，就會忍不住想去了解看看。也因為想做的事情實在太多了，所以經常同時挖了好幾個坑，然後再慢慢努力把它們填回去(◍ˊㅿˋ◍)。
+        </p>
+        <p>
+          至於未來的夢想，我希望有一天可以環遊世界，親眼看看不同國家的風景、文化與生活方式，認識更多有趣的人，也留下只屬於自己的故事。希望未來回頭看的時候，可以對自己說：「雖然一路上跌跌撞撞，但至少有努力去做真正想做的事情，沒有留下太多遺憾。」
+        </p>
+        <p>
+          總之，這裡就是一隻糖漿的生活與紀錄。如果你剛好也喜歡人工智慧、機器人、資訊安全，或只是路過這小小的窩，都很歡迎留下來看看。希望我的文章能帶給你一點點幫助或是一點點靈感～
+        </p>
+      </section>
 
-  <h2>活動研習</h2>
-  <Timeline items={experienceItems} align="left" />
+      <section class="about-section">
+        <h2>活動研習</h2>
+        <Timeline items={experienceItems} />
+      </section>
 
-  <h2>工作經歷</h2>
-  <ul class="experience-list">
-    <li>2026/09 ~ now 漢偉股份有限公司 工程師</li>
-  </ul>
+      <section class="about-section">
+        <h2>工作經歷</h2>
+        <ul class="experience-list" role="list">
+          <li>2026/09 ~ 2027/01 漢偉股份有限公司 工程師</li>
+        </ul>
+      </section>
 
-  <h2>競賽成果</h2>
-  <AwardList id="competition-awards" items={awardItems} />
+      <section class="about-section">
+        <h2>競賽成果</h2>
+        <AwardList id="competition-awards" items={awardItems} />
+      </section>
 
-  <h2>講師助教</h2>
-  <ul class="experience-list">
-    <li>2026 零日餅乾社Bak3-C00kie 助教</li>
-    <li>2025 長春國小伴讀組 志工</li>
-    <li>2024 智動科新生暑期Arduino營 講師</li>
-  </ul>
+      <section class="about-section">
+        <h2>講師助教</h2>
+        <ul class="experience-list" role="list">
+          <li>2026 零日餅乾社Bak3-C00kie 助教</li>
+          <li>2025 長春國小伴讀組 志工</li>
+          <li>2024 智動科新生暑期Arduino營 講師</li>
+        </ul>
+      </section>
 
-  <h2>其他</h2>
-  <ul class="experience-list">
-    <li>2024/07~2025/06 擔任 科學會會長</li>
-    <li>2024/07~2025/01 擔任 班級代表</li>
-  </ul>
+      <section class="about-section">
+        <h2>其他</h2>
+        <ul class="experience-list" role="list">
+          <li>2024/07~2025/06 擔任 科學會會長</li>
+          <li>2024/07~2025/01 擔任 班級代表</li>
+        </ul>
+      </section>
 
-  <h2>證照證書</h2>
-  <AwardList id="certificates" items={certificateItems} category="certificates" />
+      <section class="about-section">
+        <h2>證照證書</h2>
+        <AwardList id="certificates" items={certificateItems} category="certificates" />
+      </section>
 
-  <h2>技能工具</h2>
-  <div class="skill-groups">
-    <section>
-      <h3>程式開發</h3>
-      <ul class="skill-list" role="list">
-        <li><i class="fa-brands fa-python" aria-hidden="true" />Python</li>
-        <li><i class="fa-solid fa-code" aria-hidden="true" />C / C++</li>
-        <li><i class="fa-solid fa-diagram-project" aria-hidden="true" />Ladder Logic</li>
-      </ul>
-    </section>
-    <section>
-      <h3>系統與開發工具</h3>
-      <ul class="skill-list" role="list">
-        <li><i class="fa-brands fa-linux" aria-hidden="true" />Linux</li>
-        <li><i class="fa-brands fa-git-alt" aria-hidden="true" />Git</li>
-      </ul>
-    </section>
-    <section>
-      <h3>工程工具</h3>
-      <ul class="skill-list" role="list">
-        <li><i class="fa-solid fa-wave-square" aria-hidden="true" />LabVIEW</li>
-        <li><i class="fa-solid fa-cube" aria-hidden="true" />SolidWorks</li>
-        <li><i class="fa-solid fa-display" aria-hidden="true" />HMINavi</li>
-      </ul>
-    </section>
-  </div>
+      <section class="about-section">
+        <h2>技能工具</h2>
+        <div class="skill-groups">
+          <section>
+            <h3>程式開發</h3>
+            <ul class="skill-list" role="list">
+              <li><i class="fa-brands fa-python" aria-hidden="true" />Python</li>
+              <li><i class="fa-solid fa-code" aria-hidden="true" />C / C++</li>
+              <li><i class="fa-solid fa-diagram-project" aria-hidden="true" />Ladder Logic</li>
+            </ul>
+          </section>
+          <section>
+            <h3>系統與開發工具</h3>
+            <ul class="skill-list" role="list">
+              <li><i class="fa-brands fa-linux" aria-hidden="true" />Linux</li>
+              <li><i class="fa-brands fa-git-alt" aria-hidden="true" />Git</li>
+            </ul>
+          </section>
+          <section>
+            <h3>工程工具</h3>
+            <ul class="skill-list" role="list">
+              <li><i class="fa-solid fa-wave-square" aria-hidden="true" />LabVIEW</li>
+              <li><i class="fa-solid fa-cube" aria-hidden="true" />SolidWorks</li>
+              <li><i class="fa-solid fa-display" aria-hidden="true" />HMINavi</li>
+            </ul>
+          </section>
+        </div>
+      </section>
 
-  <h2 id="about-contact" tabindex="-1">聯繫方式</h2>
-  <div class="contact-links">
-    {contactItems.map((item) => (
-      <a
-        href={item.url}
-        class="contact-link"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={item.name}
-        title={item.name}
-      >
-        <i class={item.icon} aria-hidden="true" />
-      </a>
-    ))}
-  </div>
-</Layout>
+      <section class="about-section">
+        <h2 id="about-contact" tabindex="-1">聯繫方式</h2>
+        <div class="contact-links">
+          {contactItems.map((item) => (
+            <a
+              href={item.url}
+              class="contact-link"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={item.name}
+              title={item.name}
+            >
+              <i class={item.icon} aria-hidden="true" />
+            </a>
+          ))}
+        </div>
+      </section>
+    </main>
+    <Footer />
+  </body>
+</html>
 
 <script>
   const libraryTrigger = document.querySelector<HTMLButtonElement>('[data-library-trigger]');
@@ -216,6 +238,35 @@ const contactItems: ContactItem[] = [
 </script>
 
 <style>
+  .about-main {
+    font-size: 1.0625rem;
+    line-height: 1.85;
+  }
+
+  .about-profile {
+    margin-bottom: 2.5rem;
+    text-align: center;
+  }
+
+  .about-profile h1 {
+    margin: 1rem 0 0.5rem;
+    font-size: 1.5rem;
+  }
+
+  .about-profile p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+
+  .about-section {
+    min-width: 0;
+  }
+
+  .about-section h2 {
+    font-weight: 700;
+  }
+
   .library-trigger {
     position: relative;
     display: inline-grid;
@@ -320,10 +371,6 @@ const contactItems: ContactItem[] = [
     border: 0;
   }
 
-  h2 {
-    font-weight: 700;
-  }
-
   .experience-list {
     list-style: none;
     padding: 0;
@@ -331,21 +378,21 @@ const contactItems: ContactItem[] = [
   }
 
   .experience-list li {
-    position: relative;
-    padding-left: 1.25rem;
-    margin-bottom: 0.5rem;
+    display: grid;
+    grid-template-columns: 0.375rem minmax(0, 1fr);
+    column-gap: 0.875rem;
+    margin: 0 0 0.5rem;
     font-size: 1rem;
     color: var(--fg);
     line-height: 1.6;
+    overflow-wrap: anywhere;
   }
 
   .experience-list li::before {
     content: '';
-    position: absolute;
-    left: 0;
-    top: 0.6em;
-    width: 6px;
-    height: 6px;
+    width: 0.375rem;
+    height: 0.375rem;
+    margin-top: calc((1lh - 0.375rem) / 2);
     border-radius: 50%;
     background: var(--accent);
   }
@@ -437,6 +484,12 @@ const contactItems: ContactItem[] = [
   .contact-link:hover {
     color: var(--accent-text);
     transform: translateY(-2px);
+  }
+
+  @media (max-width: 352px) {
+    .contact-links {
+      column-gap: 0.75rem;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
